@@ -117,17 +117,21 @@ for (const language of ["en", "zh", "nl"]) {
   assert.ok(card.includes(app.translations[language].allergensNotConfirmed));
   assert.ok(card.includes(app.translations[language].safetyNote));
   assert.ok(card.includes(app.translations[language].aiImageLabel));
-  app.renderSummary({ items: [matched], extractionSource: "gemini-vision" });
-  assert.ok(summary.innerHTML.includes("Google Gemini"));
+  for (const key of ["uploadProcessingNotice", "aiDataProcessing"]) {
+    const text = app.translations[language][key];
+    assert.ok(text.includes("OpenAI") && text.includes("MapKAI"));
+    assert.doesNotMatch(text, /Gemini|Workers AI/);
+  }
+  app.renderSummary({ items: [matched], extractionSource: "openai-vision" });
+  assert.ok(summary.innerHTML.includes("OpenAI"));
   app.renderSummary({ items: [matched], extractionSource: "local-fallback" });
   assert.ok(summary.innerHTML.includes(app.translations[language].localMenuReading));
 }
 
 app.setLanguage("en");
-for (const [source, provider] of [["openai-vision", "OpenAI"], ["workers-ai", "Cloudflare Workers AI"]]) {
-  app.renderSummary({ items: [matched], extractionSource: source });
-  assert.ok(summary.innerHTML.includes(provider), "Reading provenance must reflect the actual provider.");
-}
+app.renderSummary({ items: [matched], extractionSource: "openai" });
+assert.ok(summary.innerHTML.includes("OpenAI"), "Text reading provenance must reflect the actual provider.");
+assert.doesNotMatch(html + script, /Gemini|Workers AI|DISHKAI_MENU_BRIDGE_SECRET|openai_free_credit_key/);
 const absent = {
   orderIndex: 2, originalName: "Mystery", matchStatus: "unmatched",
   card: { metadataSource: "unmatched", imageOrigin: "none", aiImageLabel: "AI-generated preview" },

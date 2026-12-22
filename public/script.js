@@ -1,4 +1,4 @@
-const APP_VERSION = "DishKAI v0.2.46-private-beta";
+const APP_VERSION = "DishKAI v0.2.47-private-beta";
 const VISIT_COUNT_KEY = "dishkai-local-visit-count";
 const USAGE_COUNT_KEY = "dishkai-local-usage-count";
 const LEGAL_ACCEPTED_KEY = "dishkai-legal-disclaimer-accepted-v1";
@@ -17,7 +17,7 @@ const translations = {
     sessionRetry: "Check session again",
     logoutFailed: "Sign-out was not completed. Check your connection and try again.",
     sessionExpired: "Please sign in again to continue.",
-    uploadProcessingNotice: "Menu text and photos may be sent to Google Gemini, with OpenAI as a backup; text may also use Cloudflare Workers AI. Avoid personal information.",
+    uploadProcessingNotice: "DishKAI sends menu text and photos through MapKAI to OpenAI for recognition. Avoid personal information.",
     dataNoticeLink: "AI and data details",
     contributeUnknownDishes: "Optional: share unknown dish-name suggestions to improve DishKAI (kept for up to 90 days). No photo or full menu is saved for this contribution.",
     compositionEstimateNote: "Estimated composition. Actual ingredients and proportions vary by restaurant.",
@@ -26,7 +26,7 @@ const translations = {
     localMenuReading: "local parsing",
     otherAiReading: "AI",
     aiDataTitle: "Your menu and data",
-    aiDataProcessing: "Processing: submitting a menu sends the text or photo to DishKAI on Cloudflare. Configured services may process it using Google Gemini, OpenAI as a backup, or Cloudflare Workers AI for text. A backup may receive the same input after an error.",
+    aiDataProcessing: "The online app runs on Cloudflare. DishKAI sends your menu through an authenticated MapKAI server connection to OpenAI. If estimates are enabled, OpenAI also receives the names of unmatched dishes. If recognition fails, DishKAI can still match pasted text locally.",
     aiDataRetention: "Storage: this menu-processing code does not save uploaded photos or full menus. AI providers and hosting services may process or retain data under their account settings and terms; DishKAI does not promise that they retain nothing or never use data for training.",
     aiDataContribution: "Optional contributions: the unchecked box shares only unknown dish-name suggestions and limited language/source metadata for knowledge-base improvement, retained for up to 90 days. Analysis works without this option. Do not include personal information in dish names.",
     aiDataLegacy: "Previously collected unknown-dish records need a separate operator review and deletion or retention decision; this update does not claim they have already been cleared.",
@@ -83,7 +83,7 @@ const translations = {
     sessionRetry: "重新确认会话",
     logoutFailed: "退出登录未完成，请检查网络后重试。",
     sessionExpired: "请重新登录后继续。",
-    uploadProcessingNotice: "菜单文字和照片可能发送至 Google Gemini，OpenAI 用作备用；文字还可能使用 Cloudflare Workers AI。请避免个人信息。",
+    uploadProcessingNotice: "DishKAI 会通过 MapKAI 后端将菜单文字和照片发送给 OpenAI 识别。请勿上传个人信息。",
     dataNoticeLink: "AI 与数据处理说明",
     contributeUnknownDishes: "可选：分享未收录菜名建议，帮助完善 DishKAI（最多保留 90 天）。此贡献不会保存照片或完整菜单。",
     compositionEstimateNote: "成分比例仅为估算，实际配料与比例因餐厅而异。",
@@ -92,7 +92,7 @@ const translations = {
     localMenuReading: "本地解析",
     otherAiReading: "AI",
     aiDataTitle: "你的菜单与数据",
-    aiDataProcessing: "处理方式：提交菜单会把文字或照片发送到 Cloudflare 上的 DishKAI。按配置可能由 Google Gemini 处理、OpenAI 备用处理，或由 Cloudflare Workers AI 处理文字。出错后备用服务可能接收相同输入。",
+    aiDataProcessing: "线上版运行在 Cloudflare。DishKAI 通过经过身份验证的 MapKAI 后端接口，将菜单发送给 OpenAI。启用菜品估算时，系统还会发送未匹配的菜名。识别失败时，DishKAI 仍可在本地匹配粘贴的文字。",
     aiDataRetention: "存储方式：当前菜单处理代码不保存上传照片或完整菜单。AI 及托管服务可能依据账户设置与服务条款处理或保留数据；DishKAI 不承诺它们完全不留存或绝不用于训练。",
     aiDataContribution: "可选贡献：默认不勾选，仅分享未收录菜名建议及少量语言、来源信息，用于完善知识库，最多保留 90 天。不勾选也能正常分析。请勿在菜名中包含个人信息。",
     aiDataLegacy: "以前收集的未收录菜名记录，需要运营者单独审核并决定删除或保留；本次更新不代表旧记录已清理。",
@@ -149,7 +149,7 @@ const translations = {
     sessionRetry: "Controleer sessie opnieuw",
     logoutFailed: "Uitloggen is niet voltooid. Controleer je verbinding en probeer opnieuw.",
     sessionExpired: "Log opnieuw in om verder te gaan.",
-    uploadProcessingNotice: "Menutekst en foto's kunnen naar Google Gemini worden gestuurd, met OpenAI als reserve; tekst kan ook Cloudflare Workers AI gebruiken. Vermijd persoonlijke informatie.",
+    uploadProcessingNotice: "DishKAI stuurt menutekst en foto’s via MapKAI naar OpenAI voor herkenning. Vermijd persoonsgegevens.",
     dataNoticeLink: "AI en gegevensverwerking",
     contributeUnknownDishes: "Optioneel: deel suggesties voor onbekende gerechtnamen om DishKAI te verbeteren (maximaal 90 dagen bewaard). Hiervoor wordt geen foto of volledig menu opgeslagen.",
     compositionEstimateNote: "Geschatte samenstelling. Werkelijke ingrediënten en verhoudingen verschillen per restaurant.",
@@ -158,7 +158,7 @@ const translations = {
     localMenuReading: "lokale herkenning",
     otherAiReading: "AI",
     aiDataTitle: "Je menu en gegevens",
-    aiDataProcessing: "Verwerking: een ingediend menu wordt als tekst of foto naar DishKAI op Cloudflare gestuurd. Afhankelijk van de configuratie kan Google Gemini, OpenAI als reserve of Cloudflare Workers AI voor tekst het verwerken. Een reserveservice kan na een fout dezelfde invoer ontvangen.",
+    aiDataProcessing: "De online app draait op Cloudflare. DishKAI stuurt je menu via een geauthenticeerde serververbinding met MapKAI naar OpenAI. Als schattingen aanstaan, ontvangt OpenAI ook de namen van onbekende gerechten. Bij een storing kan DishKAI geplakte tekst nog lokaal verwerken.",
     aiDataRetention: "Opslag: deze menuverwerkingscode bewaart geen geüploade foto's of volledige menu's. AI- en hostingdiensten kunnen gegevens volgens hun accountinstellingen en voorwaarden verwerken of bewaren; DishKAI belooft niet dat zij niets bewaren of gegevens nooit voor training gebruiken.",
     aiDataContribution: "Optionele bijdragen: het standaard uitgevinkte vakje deelt alleen suggesties voor onbekende gerechtnamen en beperkte taal- en brongegevens om de kennisbank te verbeteren, maximaal 90 dagen bewaard. Analyse werkt ook zonder deze optie. Neem geen persoonsgegevens op in gerechtnamen.",
     aiDataLegacy: "Eerder verzamelde onbekende-gerechtgegevens vereisen een aparte beoordeling en beslissing over verwijdering of bewaring door de beheerder. Deze update betekent niet dat ze al zijn verwijderd.",
@@ -721,9 +721,7 @@ function renderImageProvenanceLabel(card) {
 }
 
 function menuReadingProvider(source) {
-  if (String(source || "").startsWith("gemini")) return "Google Gemini";
   if (String(source || "").startsWith("openai")) return "OpenAI";
-  if (source === "workers-ai") return "Cloudflare Workers AI";
   if (["local-fallback", "local", "local-parser"].includes(source)) return t("localMenuReading");
   return t("otherAiReading");
 }

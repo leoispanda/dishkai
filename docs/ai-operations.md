@@ -8,7 +8,7 @@ Date: **11 October 2026**. Audience: anyone operating, developing, reviewing met
 
 Menu input goes to a backend endpoint. AI can extract and normalise names; aliases select internal dish metadata. The verified database supplies stored knowledge, not the restaurant's exact current ingredients. Local generic guidance and unknown-item notes are rules/data; optional AI estimate cards are newly generated and unverified. A successful scan can still contain an OCR or matching error.
 
-Gemini is preferred when configured; OpenAI may be a backup. Workers AI or local parsing may handle text fallback. Read actual result provenance when diagnosing a scan rather than assuming every request used the preferred model. Safety refusals must not be bypassed by switching providers.
+From v0.2.47, the online app sends menus over an authenticated connection to the MapKAI backend for OpenAI processing. The same model handles optional estimates for unmatched names. Check `extractionSource` for `openai` or `openai-vision` and look for `local-fallback` when only pasted text was matched locally. No other AI provider is used. A refusal ends AI processing.
 
 ## Review a menu result
 
@@ -44,7 +44,7 @@ Labels and JSON/DOM origin fields improve transparency but are not evidence that
 
 ## Contextual exercises and record
 
-Before recording completion, the participant should be able to identify: an OCR omission in a two-column menu; an ambiguous alias that should remain unmatched; an allergen estimate needing restaurant confirmation; a generated card that cannot be called verified; a fallback whose actual provider differs from the preferred setting; and a signed image that cannot be transformed with the current importer.
+Before recording completion, the participant should be able to identify: an OCR omission in a two-column menu; an ambiguous alias that should remain unmatched; an allergen estimate needing restaurant confirmation; a generated card that cannot be called verified; a successful local parse after an AI failure; and a signed image that cannot be transformed with the current importer.
 
 The following is a **blank template**. No participant, reviewer, completion date or assessed proficiency has been recorded by creating this document. Actual measures can be proportionate to the person's role; no formal certificate or specific individual literacy level is asserted.
 

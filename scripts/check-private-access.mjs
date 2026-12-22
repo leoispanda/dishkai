@@ -192,7 +192,7 @@ check("all three menu endpoints enforce their own auth before reading a body or 
       for (const headers of [{}, { Cookie: sharedSessionCookie }]) {
         const response = await endpoint({
           request: request("/api/menu", { method: "POST", headers, body: "invalid input that must not be parsed" }),
-          env: { ...env, DISHKAI_GEMINI_API_KEY: "synthetic-ai-key" },
+          env: { ...env, DISHKAI_MENU_BRIDGE_SECRET: "synthetic-menu-bridge-credential-for-tests" },
           waitUntil: () => { throw new Error("No contribution before auth"); },
         });
         assert.equal(response.status, 401);

@@ -2,15 +2,17 @@ const ATTEMPT_TIMEOUT_MS = 45_000;
 const REQUEST_BUDGET_MS = 60_000;
 const MAX_RETRY_DELAY_MS = 2_000;
 
+class MenuAiError extends Error {}
+
 export function aiError(code, message, statusCode = 502) {
-  return Object.assign(new Error(message), { code, statusCode });
+  return Object.assign(new MenuAiError(message), { code, statusCode });
 }
 
 function timeoutError() {
   return aiError("AI_REQUEST_TIMEOUT", "Menu reading took too long. Please try a cropped photo of one menu section or paste menu text.", 504);
 }
 
-function retryDelay(value, retryAfterMs) {
+function retryDelay(value) {
   let delay;
   if (value) {
     const seconds = Number(value);
@@ -18,9 +20,6 @@ function retryDelay(value, retryAfterMs) {
       ? Math.max(0, seconds * 1000)
       : Date.parse(value) - Date.now();
     if (Number.isFinite(headerDelay)) delay = Math.max(0, headerDelay);
-  }
-  if (Number.isFinite(retryAfterMs) && retryAfterMs >= 0) {
-    delay = Math.max(delay || 0, retryAfterMs);
   }
   return delay !== undefined ? delay + Math.random() * 100 : 500 + Math.random() * 250;
 }
@@ -31,10 +30,15 @@ async function requestAttempt({ url, headers, body, providerError }, timeoutMs) 
   try {
     const response = await fetch(url, {
       method: "POST",
+      redirect: "manual",
       headers,
       body,
       signal: controller.signal,
     });
+    // A redirect must never receive the bridge token or menu data.
+    if (response.status >= 300 && response.status < 400) {
+      throw aiError("AI_SERVICE_UNAVAILABLE", "The menu reading service is unavailable. Please paste menu text instead.", 503);
+    }
     // Include reading the response body in the deadline, not just HTTP headers.
     const text = await response.text();
     if (controller.signal.aborted) throw timeoutError();
@@ -48,28 +52,25 @@ async function requestAttempt({ url, headers, body, providerError }, timeoutMs) 
     return payload;
   } catch (error) {
     if (controller.signal.aborted || error?.name === "AbortError") throw timeoutError();
-    if (typeof error?.code === "string" && error.code.startsWith("AI_")) throw error;
-    throw Object.assign(aiError("AI_SERVICE_UNAVAILABLE", "The menu reading service could not be reached. Please try again or paste menu text.", 503), { retryable: true });
+    if (error instanceof MenuAiError) throw error;
+    throw aiError("AI_SERVICE_UNAVAILABLE", "The menu reading service could not be reached. Please try again or paste menu text.", 503);
   } finally {
     clearTimeout(timeout);
   }
 }
 
-// Shared provider transport: one bounded retry, with no request body or key in logs.
-export async function requestAiJson({ url, headers, body, providerError, model, provider, budgetMs = REQUEST_BUDGET_MS }) {
+// Only a confirmed rate-limit rejection can be retried. A failed connection or
+// gateway error may already have incurred a model charge.
+export async function requestAiJson({ url, headers, body, providerError, model, provider }) {
   const serializedBody = JSON.stringify(body);
-  const requestedBudget = Number(budgetMs);
-  const boundedBudget = Number.isFinite(requestedBudget)
-    ? Math.min(REQUEST_BUDGET_MS, Math.max(0, requestedBudget))
-    : REQUEST_BUDGET_MS;
-  const deadline = Date.now() + boundedBudget;
+  const deadline = Date.now() + REQUEST_BUDGET_MS;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) throw timeoutError();
     try {
       return await requestAttempt({ url, headers, body: serializedBody, providerError }, Math.min(ATTEMPT_TIMEOUT_MS, remainingMs));
     } catch (error) {
-      const delay = retryDelay(error.retryAfter, error.retryAfterMs);
+      const delay = retryDelay(error.retryAfter);
       const retry = Boolean(attempt === 0 && error.retryable && delay <= MAX_RETRY_DELAY_MS && Date.now() + delay < deadline);
       console.warn("DishKAI AI request failed", {
         code: error.code,

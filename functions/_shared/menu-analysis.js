@@ -1,10 +1,6 @@
 import { metadata } from "../../data/internal/index.js";
 import { universalMenuItems } from "./universal-menu-items.js";
-import { aiError, requestOpenAiJson } from "./openai-client.js";
-import { DEFAULT_GEMINI_MODEL, requestGeminiJson } from "./gemini-client.js";
-
-export const TEXT_MODEL = "@cf/meta/llama-3.1-8b-instruct";
-export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
+import { aiError, menuAiConfigured, MENU_MODEL, requestOpenAiJson } from "./openai-client.js";
 
 const MAX_MENU_TEXT_LENGTH = 12000;
 export const MAX_MENU_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -274,117 +270,27 @@ menuText:
 ${menuText}`;
 }
 
-function openAiModel(env) {
-  return String(env?.DISHKAI_AI_MODEL || env?.OPENAI_MODEL || DEFAULT_OPENAI_MODEL).trim() || DEFAULT_OPENAI_MODEL;
-}
-
-function openAiVisionModel(env) {
-  return String(env?.DISHKAI_AI_VISION_MODEL || env?.DISHKAI_AI_MODEL || env?.OPENAI_MODEL || DEFAULT_OPENAI_MODEL).trim() || DEFAULT_OPENAI_MODEL;
-}
-
-function openAiImageDetail(env) {
-  const detail = String(env?.DISHKAI_AI_IMAGE_DETAIL || "original").trim().toLowerCase();
-  return ["low", "high", "original", "auto"].includes(detail) ? detail : "original";
-}
-
-function hasOpenAiApiKey(env) {
-  return Boolean(String(env?.DISHKAI_AI_API_KEY || "").trim());
-}
-
-function geminiApiKey(env) {
-  return String(env?.DISHKAI_GEMINI_API_KEY || env?.GEMINI_API_KEY || "").trim();
-}
-
-function geminiModel(env, vision = false) {
-  return String((vision && env?.DISHKAI_GEMINI_VISION_MODEL) || env?.DISHKAI_GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL;
-}
-
-function providerFallbackEnabled(env) {
-  return String(env?.DISHKAI_AI_PROVIDER_FALLBACK || "true").trim().toLowerCase() !== "false";
-}
-
-function menuProviders(env) {
-  const mode = String(env?.DISHKAI_AI_PROVIDER || "auto").trim().toLowerCase();
-  if (!["auto", "gemini", "openai"].includes(mode)) {
-    throw aiError("AI_PROVIDER_NOT_CONFIGURED", "The menu reading service configuration needs checking. Please paste menu text instead.", 503);
-  }
-  const configured = { gemini: Boolean(geminiApiKey(env)), openai: hasOpenAiApiKey(env) };
-  if (mode !== "auto" && !configured[mode]) {
-    throw aiError("AI_PROVIDER_NOT_CONFIGURED", "The selected menu reading service is not configured. Please paste menu text instead.", 503);
-  }
-  const preferred = mode === "openai" ? ["openai", "gemini"] : ["gemini", "openai"];
-  const providers = preferred.filter((provider) => configured[provider]);
-  return providerFallbackEnabled(env) ? providers : providers.slice(0, 1);
-}
-
-async function runOpenAiJson(prompt, env, { maxTokens = 1200, temperature = 0.1, responseFormat, budgetMs = 60_000 } = {}) {
-  return requestOpenAiJson({
-    model: openAiModel(env),
+async function runRemoteMenuJson(prompt, env, { imageDataUrl, maxTokens, temperature = 0.1, responseFormat }) {
+  const content = imageDataUrl
+    ? [
+      { type: "text", text: prompt },
+      { type: "image_url", image_url: { url: imageDataUrl, detail: "original" } },
+    ]
+    : prompt;
+  const response = await requestOpenAiJson({
+    model: MENU_MODEL,
     messages: [
       { role: "system", content: "Return valid JSON only. Do not include markdown." },
-      { role: "user", content: prompt },
+      { role: "user", content },
     ],
-    response_format: responseFormat || { type: "json_object" },
+    response_format: responseFormat,
     max_completion_tokens: maxTokens,
     temperature,
-  }, env.DISHKAI_AI_API_KEY, { budgetMs });
+  }, env);
+  return extractJsonObject(response, responseFormat === AI_FALLBACK_RESPONSE_FORMAT ? "cards" : "items");
 }
 
-async function runOpenAiVisionJson(prompt, imageDataUrl, env, { maxTokens = 1400, temperature = 0.1, responseFormat, budgetMs = 60_000 } = {}) {
-  return requestOpenAiJson({
-    model: openAiVisionModel(env),
-    messages: [
-      { role: "system", content: "Return valid JSON only. Do not include markdown." },
-      {
-        role: "user",
-        content: [
-          { type: "text", text: prompt },
-          { type: "image_url", image_url: { url: imageDataUrl, detail: openAiImageDetail(env) } },
-        ],
-      },
-    ],
-    response_format: responseFormat || { type: "json_object" },
-    max_completion_tokens: maxTokens,
-    temperature,
-  }, env.DISHKAI_AI_API_KEY, { budgetMs });
-}
-
-async function runRemoteMenuJson(prompt, env, { imageDataUrl, maxTokens, temperature = 0.1, responseFormat, providers = menuProviders(env) } = {}) {
-  if (!providers.length) return null;
-  // Provider failover shares one phase budget; optional estimate cards have their own phase.
-  const deadline = Date.now() + 60_000;
-  let lastError;
-  for (const provider of providers) {
-    const budgetMs = deadline - Date.now();
-    if (budgetMs <= 0) {
-      throw aiError("AI_REQUEST_TIMEOUT", "Menu reading took too long. Please try a cropped photo of one menu section or paste menu text.", 504);
-    }
-    const model = provider === "gemini" ? geminiModel(env, Boolean(imageDataUrl)) : imageDataUrl ? openAiVisionModel(env) : openAiModel(env);
-    try {
-      const parsed = provider === "gemini"
-        ? await requestGeminiJson({
-          prompt, imageDataUrl, model, apiKey: geminiApiKey(env), maxTokens,
-          temperature: 1, schema: responseFormat?.json_schema?.schema, budgetMs,
-        })
-        : extractJsonObject(await (imageDataUrl
-          ? runOpenAiVisionJson(prompt, imageDataUrl, env, { maxTokens, temperature, responseFormat, budgetMs })
-          : runOpenAiJson(prompt, env, { maxTokens, temperature, responseFormat, budgetMs })));
-      return { parsed, provider, model };
-    } catch (error) {
-      lastError = error;
-      console.warn("DishKAI menu provider failed", {
-        code: error?.code || "AI_SERVICE_UNAVAILABLE",
-        provider,
-        model: model.replace(/[^\w.-]/g, "").slice(0, 128),
-      });
-      // A safety refusal is terminal, including when another provider is configured.
-      if (error?.code === "AI_RESPONSE_REFUSED") throw error;
-    }
-  }
-  throw lastError;
-}
-
-function extractJsonObject(value) {
+function extractJsonObject(value, expectedField) {
   const choice = value?.choices?.[0];
   if (choice?.finish_reason === "length") {
     throw aiError("AI_OUTPUT_TRUNCATED", "This menu is too long to read in one scan. Please crop it into smaller sections or paste menu text.");
@@ -392,22 +298,13 @@ function extractJsonObject(value) {
   if (choice?.message?.refusal || choice?.finish_reason === "content_filter") {
     throw aiError("AI_RESPONSE_REFUSED", "The photo could not be read. Please upload a menu-only photo or paste menu text.", 422);
   }
-  const text = typeof value === "string"
-    ? value
-    : String(
-      value?.choices?.[0]?.message?.content
-        || value?.output_text
-        || value?.response
-        || value?.result
-        || "",
-    );
-  const match = text.match(/\{[\s\S]*\}/);
-  if (!match) throw aiError("AI_INVALID_RESPONSE", "Menu reading returned an incomplete response. Please try again or paste menu text.");
   try {
-    return JSON.parse(match[0]);
+    const parsed = JSON.parse(choice?.message?.content);
+    if (Array.isArray(parsed?.[expectedField])) return parsed;
   } catch {
-    throw aiError("AI_INVALID_RESPONSE", "Menu reading returned an incomplete response. Please try again or paste menu text.");
+    // Drop the raw parser error because it may contain submitted menu text.
   }
+  throw aiError("AI_INVALID_RESPONSE", "Menu reading returned an incomplete response. Please try again or paste menu text.");
 }
 
 function cleanExtractedItems(value, fallbackItems) {
@@ -454,39 +351,19 @@ async function extractItems(menuText, sourceLanguage, targetLanguage, env) {
     extractionSource: "local-fallback",
   };
 
+  if (!menuAiConfigured(env)) return localResult;
   try {
-    const result = await runRemoteMenuJson(
+    const parsed = await runRemoteMenuJson(
       buildExtractionPrompt(menuText, sourceLanguage, targetLanguage), env,
       { maxTokens: Math.min(12_000, 1600 + fallbackItems.length * 160), responseFormat: MENU_EXTRACTION_RESPONSE_FORMAT },
     );
-    if (result) {
-      return {
-        items: cleanExtractedItems(result.parsed, fallbackItems),
-        extractionSource: result.provider,
-        model: result.model,
-      };
-    }
-  } catch (error) {
-    console.warn("DishKAI remote text extraction failed", { code: error?.code || "AI_SERVICE_UNAVAILABLE" });
-    if (error?.code === "AI_RESPONSE_REFUSED") return { ...localResult, aiRefused: true };
-    if (error?.code === "AI_PROVIDER_NOT_CONFIGURED" || !providerFallbackEnabled(env)) return localResult;
-  }
-
-  if (!env?.AI) return localResult;
-
-  try {
-    const aiResult = await env.AI.run(TEXT_MODEL, {
-      prompt: buildExtractionPrompt(menuText, sourceLanguage, targetLanguage),
-      max_tokens: 900,
-      temperature: 0.1,
-    });
     return {
-      items: cleanExtractedItems(extractJsonObject(aiResult), fallbackItems),
-      extractionSource: "workers-ai",
-      model: TEXT_MODEL,
+      items: cleanExtractedItems(parsed, fallbackItems),
+      extractionSource: "openai",
+      model: MENU_MODEL,
     };
   } catch (error) {
-    console.warn("DishKAI Workers AI text extraction failed", { code: error?.code || "AI_SERVICE_UNAVAILABLE" });
+    console.warn("DishKAI remote text extraction failed", { code: error?.code || "AI_SERVICE_UNAVAILABLE" });
     return localResult;
   }
 }
@@ -531,8 +408,7 @@ targetLanguage: ${targetLanguage}`;
 }
 
 async function extractItemsFromImage(image, sourceLanguage, targetLanguage, env) {
-  const providers = menuProviders(env);
-  if (!providers.length) {
+  if (!menuAiConfigured(env)) {
     return {
       ok: false,
       statusCode: 503,
@@ -542,19 +418,18 @@ async function extractItemsFromImage(image, sourceLanguage, targetLanguage, env)
   }
 
   const imageDataUrl = await imageToDataUrl(image);
-  const result = await runRemoteMenuJson(
+  const parsed = await runRemoteMenuJson(
     buildImageExtractionPrompt(sourceLanguage, targetLanguage),
     env,
-    { imageDataUrl, providers, maxTokens: MENU_IMAGE_OUTPUT_TOKENS, responseFormat: MENU_EXTRACTION_RESPONSE_FORMAT },
+    { imageDataUrl, maxTokens: MENU_IMAGE_OUTPUT_TOKENS, responseFormat: MENU_EXTRACTION_RESPONSE_FORMAT },
   );
-  const parsed = result.parsed;
   const fallbackItems = splitMenuText(parsed.menuText || "");
   return {
     ok: true,
     items: cleanExtractedItems(parsed, fallbackItems),
     menuText: jsonSafeText(parsed.menuText || fallbackItems.map((item) => item.originalName).join("\n"), MAX_MENU_TEXT_LENGTH),
-    extractionSource: `${result.provider}-vision`,
-    model: result.model,
+    extractionSource: "openai-vision",
+    model: MENU_MODEL,
   };
 }
 
@@ -1165,29 +1040,9 @@ async function buildAiFallbackCards(unmatchedItems, targetLanguage, env) {
   const maxTokens = Math.min(3500, 650 + targetItems.length * 260);
 
   try {
-    let parsed;
-    let source;
-    let model;
-
-    const result = await runRemoteMenuJson(prompt, env, {
+    const parsed = await runRemoteMenuJson(prompt, env, {
       maxTokens, temperature: 0.25, responseFormat: AI_FALLBACK_RESPONSE_FORMAT,
     });
-    if (result) {
-      parsed = result.parsed;
-      source = result.provider;
-      model = result.model;
-    } else if (env?.AI) {
-      parsed = extractJsonObject(await env.AI.run(TEXT_MODEL, {
-        prompt,
-        max_tokens: maxTokens,
-        temperature: 0.25,
-      }));
-      source = "workers-ai";
-      model = TEXT_MODEL;
-    } else {
-      return { cards: new Map(), source: "none" };
-    }
-
     const rawCards = Array.isArray(parsed.cards) ? parsed.cards : [];
     const cards = new Map(rawCards.map((card) => {
       const orderIndex = Number(card.orderIndex);
@@ -1195,7 +1050,7 @@ async function buildAiFallbackCards(unmatchedItems, targetLanguage, env) {
       if (!item) return null;
       return [orderIndex, cleanAiFallbackCard(card, item, targetLanguage)];
     }).filter(Boolean));
-    return { cards, source: cards.size ? source : "none", model: cards.size ? model : undefined };
+    return { cards, source: cards.size ? "openai" : "none", model: cards.size ? MENU_MODEL : undefined };
   } catch (error) {
     console.warn("DishKAI AI fallback failed, keeping unmatched cards", { code: error?.code || "AI_SERVICE_UNAVAILABLE" });
     return { cards: new Map(), source: "none" };
@@ -1265,7 +1120,8 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, e
       card: buildCard(dish, item.originalName, targetLanguage),
     };
   });
-  const aiFallback = extraction.aiRefused ? { cards: new Map(), source: "none" } : await buildAiFallbackCards(
+  // A refusal or other extraction failure must not trigger a second AI phase.
+  const aiFallback = extraction.extractionSource === "local-fallback" ? { cards: new Map(), source: "none" } : await buildAiFallbackCards(
     matchedItems.filter((item) => item.matchStatus === "unmatched"),
     targetLanguage,
     env,
@@ -1299,7 +1155,7 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, e
     },
     privacy: {
       uploadedImagesStored: false,
-      note: "DishKAI does not persist uploaded images or full menus. Input is processed by the selected AI services, whose terms and retention policies also apply. Unknown dish contributions require a separate optional choice; new KV event records expire after 90 days.",
+      note: "DishKAI does not persist uploaded images or full menus. Online AI requests pass through MapKAI to OpenAI. Provider terms and retention policies also apply. Unknown dish contributions require a separate optional choice; new KV event records expire after 90 days.",
     },
     items,
     unmatchedItems: items.filter((item) => item.matchStatus === "unmatched"),

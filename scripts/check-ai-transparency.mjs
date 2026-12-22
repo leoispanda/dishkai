@@ -54,15 +54,16 @@ check("menu cards preserve order and distinguish knowledge, guidance, missing co
 });
 
 check("live generated estimates stay unverified and declare text rather than image generation", async () => {
-  const result = await analyzeMenuText({
+  const result = await withFetch(async (_url, options) => {
+    const schema = JSON.parse(options.body).response_format.json_schema.name;
+    const value = schema === "dishkai_ai_fallback_cards"
+      ? { cards: [{ orderIndex: 1, familiarName: "Zorble Fantasia", shortDescription: "A synthetic estimate." }] }
+      : { items: [unknownItem("Zorble Fantasia")] };
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] });
+  }, () => analyzeMenuText({
     menuText: "Zorble Fantasia", targetLanguage: "en",
-    env: {
-      DISHKAI_ENABLE_AI_FALLBACK: "true",
-      AI: { run: async (_model, options) => ({ response: JSON.stringify(options.prompt.includes("temporary dish estimate step")
-        ? { cards: [{ orderIndex: 1, familiarName: "Zorble Fantasia", shortDescription: "A synthetic estimate." }] }
-        : { items: [unknownItem("Zorble Fantasia")] }) }) },
-    },
-  });
+    env: { DISHKAI_ENABLE_AI_FALLBACK: "true", DISHKAI_MENU_BRIDGE_SECRET: "synthetic-menu-bridge-credential-for-tests" },
+  }));
   assert.equal(result.aiGeneratedItems.length, 1);
   const card = result.aiGeneratedItems[0].card;
   assert.equal(card.contentOrigin, "ai-generated");
@@ -71,7 +72,7 @@ check("live generated estimates stay unverified and declare text rather than ima
   assert.equal(card.metadataSource, "ai-fallback");
   assert.equal(card.aiImageLabel, undefined);
   assert.equal(result.transparency.generatedTextCount, 1);
-  assert.equal(result.transparency.estimates.source, "workers-ai");
+  assert.equal(result.transparency.estimates.source, "openai");
 });
 
 function fakeStore() {
@@ -270,7 +271,7 @@ check("photo API requires the exact multipart opt-in value", async () => {
       const before = store.writes.length;
       const response = await analyzeImage({
         request: new Request("https://dishkai.test/api/photo", { method: "POST", body: form, headers: { Cookie: authCookie } }),
-        env: { ...authEnv, DISHKAI_AI_API_KEY: "fake-not-a-real-key", DISHKAI_UNMATCHED_DISHES: store },
+        env: { ...authEnv, DISHKAI_MENU_BRIDGE_SECRET: "synthetic-menu-bridge-credential-for-tests", DISHKAI_UNMATCHED_DISHES: store },
         waitUntil: (promise) => pending.push(promise),
       });
       assert.equal(response.status, 200);

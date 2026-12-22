@@ -16,7 +16,7 @@ The operator likely acts as a downstream **AI-system provider** for an applicati
 
 | Function | Current boundary | Assessment |
 | --- | --- | --- |
-| Private menu text/photo analysis | Gemini/OpenAI backend extraction; Workers AI or local parsing where available; stored metadata matching | AI-assisted menu understanding. Faithful extraction must be distinguished from newly invented information. |
+| Private menu text/photo analysis | OpenAI extraction through the MapKAI backend since v0.2.47, local text parsing on failure and stored metadata matching | AI-assisted menu understanding. Faithful extraction must be distinguished from newly invented information. |
 | Optional estimate cards | Enabled only by the backend fallback setting; temporary, unverified | Generated text, not verified knowledge or a restaurant guarantee. |
 | Stored dish images | AI illustrations imported into website assets | Illustrative references; must not imply photographs of the user's restaurant meal. |
 | Receipt analysis, live image generation, profile/rating writes | Endpoints currently return disabled responses | No active capability to certify. Reassess before enabling. |

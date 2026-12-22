@@ -6,8 +6,17 @@ import {
 } from "../functions/_shared/menu-analysis.js";
 
 // Exercise the real menu pipeline without credentials, network calls, or new dependencies.
-const fakeKey = "dishkai-test-key-not-a-real-secret";
-const env = { DISHKAI_AI_API_KEY: fakeKey };
+const fakeKey = "dishkai-test-bridge-not-a-real-secret";
+const localKey = "fake-direct-openai-test-key";
+const bridgeUrl = "https://www.mapkai.com/api/dishkai/menu-credit";
+const env = { DISHKAI_MENU_BRIDGE_SECRET: fakeKey };
+const oldConfig = {
+  DISHKAI_AI_API_KEY: "ignored-key", OPENAI_API_KEY: "ignored-global-key",
+  DISHKAI_GEMINI_API_KEY: "ignored-provider-key", GEMINI_API_KEY: "ignored-google-key",
+  DISHKAI_AI_PROVIDER: "gemini", DISHKAI_AI_PROVIDER_FALLBACK: "true",
+  DISHKAI_AI_MODEL: "ignored-model", DISHKAI_AI_VISION_MODEL: "ignored-vision-model",
+  OPENAI_MODEL: "ignored-global-model",
+};
 const image = new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" });
 const cases = [];
 
@@ -73,6 +82,29 @@ async function withFetch(responses, run) {
   console.warn = (...args) => logs.push(args);
   try {
     await run(calls, logs);
+    assert.equal(responses.length, 0, "A planned model request was skipped");
+    for (const { url, options, body } of calls) {
+      const direct = url === "https://api.openai.com/v1/chat/completions";
+      assert.ok(direct || url === bridgeUrl);
+      assert.equal(options.method, "POST");
+      assert.equal(options.redirect, "manual");
+      const headers = new Headers(options.headers);
+      assert.equal(headers.get("Authorization"), "Bearer " + (direct ? localKey : fakeKey));
+      assert.equal(headers.get("Content-Type"), "application/json");
+      assert.deepEqual([...headers.keys()].sort(), ["authorization", "content-type"]);
+      assert.equal(body.model, "gpt-5.4-mini");
+      assert.deepEqual(body.messages[0], { role: "system", content: "Return valid JSON only. Do not include markdown." });
+      assert.equal(body.messages.length, 2);
+      assert.equal(body.messages[1].role, "user");
+      assert.equal(body.response_format.type, "json_schema");
+      assert.equal(body.response_format.json_schema.strict, true);
+      assert.ok(["dishkai_menu_extraction", "dishkai_ai_fallback_cards"].includes(body.response_format.json_schema.name));
+      assert.equal(body.store, direct ? false : undefined);
+      for (const key of [fakeKey, localKey]) {
+        assert.ok(!options.body.includes(key));
+        assert.ok(!JSON.stringify(logs).includes(key));
+      }
+    }
   } finally {
     globalThis.fetch = originalFetch;
     console.error = originalConsoleError;
@@ -114,7 +146,8 @@ check("Photo extraction preserves menu order, original names, and verified alias
     assert.equal(result.items[1].card.verified, false);
     assert.equal(result.privacy.uploadedImagesStored, false);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, "https://api.openai.com/v1/chat/completions");
+    assert.equal(calls[0].url, bridgeUrl);
+    assert.equal(calls[0].body.messages[1].content[1].image_url.detail, "original");
     assert.equal(calls[0].body.response_format.json_schema.strict, true);
     assert.ok(calls[0].body.messages[1].content[1].image_url.url.startsWith("data:image/jpeg;base64,"));
   });
@@ -199,24 +232,38 @@ for (const [status, providerCode, expectedCode, expectedStatus] of [
   });
 }
 
-for (const status of [429, 500]) {
-  check(`Transient HTTP ${status} retries once and recovers`, async () => {
-    await withFetch([upstreamError(status, status === 429 ? "rate_limit_exceeded" : "server_error"), completion()], async (calls) => {
-      const result = await imageAnalysis();
-      assert.equal(result.ok, true);
-      assert.equal(result.items[0].matchedDishId, "pad-thai");
-      assert.equal(calls.length, 2);
-    });
+check("A confirmed rate-limit rejection retries once and recovers", async () => {
+  await withFetch([upstreamError(429, "rate_limit_exceeded"), completion()], async (calls) => {
+    const result = await imageAnalysis();
+    assert.equal(result.ok, true);
+    assert.equal(result.items[0].matchedDishId, "pad-thai");
+    assert.equal(calls.length, 2);
   });
+});
 
-  check(`Repeated HTTP ${status} stops after two attempts`, async () => {
-    const providerCode = status === 429 ? "rate_limit_exceeded" : "server_error";
-    await withFetch([upstreamError(status, providerCode), upstreamError(status, providerCode)], async (calls) => {
+check("Repeated rate limits stop after two attempts", async () => {
+  await withFetch([upstreamError(429, "rate_limit_exceeded"), upstreamError(429, "rate_limit_exceeded")], async (calls) => {
+    assertFailure(await imageAnalysis(), "AI_RATE_LIMITED", 429);
+    assert.equal(calls.length, 2);
+  });
+});
+
+for (const status of [429, 500, 502, 504]) {
+  check("Ambiguous HTTP " + status + " does not resend a menu", async () => {
+    await withFetch([new Response("Upstream debug " + fakeKey, { status })], async (calls) => {
       assertFailure(await imageAnalysis(), status === 429 ? "AI_RATE_LIMITED" : "AI_SERVICE_UNAVAILABLE", status === 429 ? 429 : 503);
-      assert.equal(calls.length, 2);
+      assert.equal(calls.length, 1);
     });
   });
 }
+
+check("A redirect never receives the authenticated request", async () => {
+  await withFetch([Response.redirect("https://redirect.invalid/", 307)], async (calls) => {
+    assertFailure(await imageAnalysis(), "AI_SERVICE_UNAVAILABLE", 503);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, bridgeUrl);
+  });
+});
 
 check("Long provider retry delays return promptly instead of waiting", async () => {
   const response = upstreamError(429, "rate_limit_exceeded");
@@ -227,24 +274,18 @@ check("Long provider retry delays return promptly instead of waiting", async () 
   });
 });
 
-check("Transient transport failure retries once and recovers", async () => {
-  await withFetch([() => { throw new TypeError(`Private connection failure ${fakeKey}`); }, completion()], async (calls) => {
-    const result = await imageAnalysis();
-    assert.equal(result.ok, true);
-    assert.equal(calls.length, 2);
+for (const failure of [
+  new TypeError("Private network error " + fakeKey),
+  new DOMException("Private upstream error " + fakeKey, "NetworkError"),
+  Object.assign(new Error("Private transport message " + fakeKey), { code: "AI_UNTRUSTED" }),
+]) {
+  check(failure.name + " transport failure is sanitized and never retried", async () => {
+    await withFetch([() => { throw failure; }], async (calls) => {
+      assertFailure(await imageAnalysis(), "AI_SERVICE_UNAVAILABLE", 503);
+      assert.equal(calls.length, 1);
+    });
   });
-});
-
-check("Numeric DOMException network codes retry without leaking a TypeError", async () => {
-  await withFetch([() => { throw new DOMException(`Private network failure ${fakeKey}`, "NetworkError"); }, completion()], async (calls) => {
-    const result = await imageAnalysis();
-    assert.equal(result.ok, true);
-    assert.equal(result.items[0].matchedDishId, "pad-thai");
-    assert.equal(calls.length, 2);
-    assert.ok(!JSON.stringify(result).includes("startsWith"));
-    assert.ok(!JSON.stringify(result).includes(fakeKey));
-  });
-});
+}
 
 check("Fetch timeout is not retried", async () => {
   await withFetch([() => { throw new DOMException("Timeout", "AbortError"); }], async (calls) => {
@@ -333,6 +374,109 @@ check("Missing backend key returns configuration error without an external call"
   await withFetch([], async (calls) => {
     assertFailure(await imageAnalysis({ env: {} }), "IMAGE_AI_NOT_CONFIGURED", 503);
     assert.equal(calls.length, 0);
+  });
+});
+
+check("Production ignores old credentials, Workers AI, and even a direct local key", async () => {
+  let workerCalls = 0;
+  const disabled = {
+    ...oldConfig, openai_free_credit_key: localKey, DISHKAI_ENABLE_AI_FALLBACK: "true",
+    AI: { run() { workerCalls += 1; } },
+  };
+  await withFetch([], async (calls) => {
+    assertFailure(await imageAnalysis({ env: disabled }), "IMAGE_AI_NOT_CONFIGURED", 503);
+    const result = await analyzeMenuText({ env: disabled, menuText: "Pad Thai\nZorble Fantasia" });
+    assert.equal(result.extractionSource, "local-fallback");
+    assert.equal(result.aiFallbackSource, "none");
+    assert.equal(result.items[0].matchedDishId, "pad-thai");
+    assert.equal(calls.length + workerCalls, 0);
+  });
+});
+
+check("A local server can explicitly use the credit key without forwarding it to MapKAI", async () => {
+  const localEnv = { ...oldConfig, DISHKAI_LOCAL_DEV: "true", openai_free_credit_key: localKey };
+  await withFetch([completion(), completion()], async (calls) => {
+    const text = await analyzeMenuText({ menuText: "Pad Thai", env: localEnv });
+    const photo = await imageAnalysis({ env: localEnv });
+    assert.equal(text.extractionSource, "openai");
+    assert.equal(photo.extractionSource, "openai-vision");
+    assert.equal(calls.length, 2);
+    for (const call of calls) assert.equal(call.url, "https://api.openai.com/v1/chat/completions");
+  });
+});
+
+check("A malformed bridge credential never falls through to the local key", async () => {
+  const invalid = { ...oldConfig, DISHKAI_LOCAL_DEV: "true", openai_free_credit_key: localKey, DISHKAI_MENU_BRIDGE_SECRET: "short" };
+  await withFetch([], async (calls) => {
+    assertFailure(await imageAnalysis({ env: invalid }), "IMAGE_AI_NOT_CONFIGURED", 503);
+    assert.equal(calls.length, 0);
+  });
+});
+
+check("The bridge takes precedence and an authentication failure does not switch routes", async () => {
+  let workerCalls = 0;
+  const configured = {
+    ...env, ...oldConfig, DISHKAI_LOCAL_DEV: "true", openai_free_credit_key: localKey,
+    DISHKAI_ENABLE_AI_FALLBACK: "true", AI: { run() { workerCalls += 1; } },
+  };
+  await withFetch([upstreamError(401, "invalid_api_key")], async (calls) => {
+    const result = await analyzeMenuText({ menuText: "Pad Thai\nZorble Fantasia", env: configured });
+    assert.equal(result.extractionSource, "local-fallback");
+    assert.equal(result.aiFallbackSource, "none");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, bridgeUrl);
+    assert.equal(workerCalls, 0);
+  });
+});
+
+check("A text refusal preserves local metadata without generating estimates", async () => {
+  await withFetch([completion(undefined, { finish_reason: "content_filter" })], async (calls) => {
+    const result = await analyzeMenuText({
+      menuText: "Nasi goreng\nMeteor chef surprise",
+      env: { ...env, DISHKAI_ENABLE_AI_FALLBACK: "true" },
+    });
+    assert.equal(result.extractionSource, "local-fallback");
+    assert.equal(result.aiFallbackSource, "none");
+    assert.deepEqual(result.items.map((dish) => dish.matchedDishId), ["nasi-goreng", null]);
+    assert.equal(calls.length, 1);
+  });
+});
+
+check("Optional estimates use the same bridge, are unverified and preserve ordering", async () => {
+  const card = { orderIndex: 2, familiarName: "Chef surprise", shortDescription: "A synthetic estimate." };
+  await withFetch([
+    completion([extractedItem(1, "Pad Thai"), extractedItem(2, "Meteor chef surprise")]),
+    completion([], { message: { content: JSON.stringify({ cards: [card] }) } }),
+  ], async (calls) => {
+    const result = await imageAnalysis({ env: { ...env, ...oldConfig, DISHKAI_ENABLE_AI_FALLBACK: "true" } });
+    assert.equal(result.extractionSource, "openai-vision");
+    assert.equal(result.aiFallbackSource, "openai");
+    assert.equal(result.aiFallbackModel, "gpt-5.4-mini");
+    assert.equal(result.items[0].card.verified, true);
+    assert.equal(result.items[1].matchStatus, "ai-generated");
+    assert.equal(result.items[1].card.verified, false);
+    assert.deepEqual(calls.map((call) => call.url), [bridgeUrl, bridgeUrl]);
+    assert.equal(calls[0].body.response_format.json_schema.name, "dishkai_menu_extraction");
+    assert.equal(calls[1].body.response_format.json_schema.name, "dishkai_ai_fallback_cards");
+    assert.equal(calls[1].body.temperature, 0.25);
+    assert.ok(calls[1].body.max_completion_tokens <= 3500);
+    assert.ok(!calls[1].body.messages[1].content.includes("Pad Thai"));
+  });
+});
+
+check("Optional card failure keeps the unmatched result without a retry", async () => {
+  await withFetch([completion([extractedItem(1, "Meteor chef surprise")]), upstreamError(502, "internal")], async (calls) => {
+    const result = await imageAnalysis({ env: { ...env, DISHKAI_ENABLE_AI_FALLBACK: "true" } });
+    assert.equal(result.aiFallbackSource, "none");
+    assert.equal(result.items[0].matchStatus, "unmatched");
+    assert.equal(calls.length, 2);
+  });
+});
+
+check("Extracted text cannot be replaced with a card response", async () => {
+  await withFetch([completion([], { message: { content: JSON.stringify({ cards: [] }) } })], async (calls) => {
+    assertFailure(await imageAnalysis(), "AI_INVALID_RESPONSE", 502);
+    assert.equal(calls.length, 1);
   });
 });
 
