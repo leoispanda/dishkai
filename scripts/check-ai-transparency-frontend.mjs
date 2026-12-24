@@ -12,7 +12,7 @@ const bindingsStart = script.indexOf('\ndocument.querySelectorAll("[data-ui-lang
 assert.ok(bindingsStart > 0);
 
 // Exercise the actual frontend functions without unrelated page event bindings.
-const storage = new Map([["dishkai-legal-disclaimer-accepted-v1", "true"]]);
+const storage = new Map();
 const elements = new Map();
 function element(selector, properties = {}) {
   const node = {
@@ -30,9 +30,9 @@ element("#targetLanguage", { value: "en" });
 element("#statusMessage");
 element("#visual-menu");
 const transparencyPage = element("#aiTransparencyPage", { hidden: true });
-const legalGate = element("#legalGate", { hidden: false });
+
 const appShell = element("#appShell", { hidden: false });
-element("#privateAccessStatus");
+
 const contribution = element("#contributeUnknownDishes");
 element("#menuImage", { files: [{ type: "image/png", size: 1024, name: "synthetic-menu.png" }] });
 
@@ -66,8 +66,6 @@ const context = vm.createContext({
 });
 vm.runInContext(script.slice(0, bindingsStart), context);
 vm.runInContext(`
-  sessionVerified = true;
-  privateAccessGranted = true;
   globalThis.frontend = {
     translations, renderVisualMenu, renderKnowledgeCardMarkup,
     renderSummary, isAiGeneratedImage,
@@ -86,13 +84,14 @@ for (const match of html.matchAll(/data-i18n="([^"]+)"/g)) {
 }
 assert.ok(html.includes('id="data"'), "The data notice must have a direct anchor.");
 assert.ok(html.includes('href="/ai-transparency#data"'));
-assert.equal(app.isTransparencyPage(), true, "A data anchor must remain on the authenticated transparency route.");
-storage.delete("dishkai-legal-disclaimer-accepted-v1");
+assert.equal(app.isTransparencyPage(), true);
 app.renderPageRoute();
-assert.equal(transparencyPage.hidden, false, "An authenticated user must be able to read the data notice before the safety acknowledgment.");
-assert.equal(legalGate.hidden, true);
+assert.equal(transparencyPage.hidden, false);
 assert.equal(appShell.hidden, true);
-storage.set("dishkai-legal-disclaimer-accepted-v1", "true");
+context.window.location.pathname = "/";
+app.renderPageRoute();
+assert.equal(appShell.hidden, false);
+assert.equal(transparencyPage.hidden, true);
 assert.ok(!/<input[^>]*id="contributeUnknownDishes"[^>]*\bchecked\b/.test(html), "Contributions must not be preselected.");
 assert.ok(!/aiLabelHumanReviewed|estimatedNutrition/.test(script), "Unused review and nutrition claims must not remain in the UI glossary.");
 

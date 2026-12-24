@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createSessionCookie, hasValidSession } from "../functions/_shared/security.js";
-import { isPublicLoginRequest, requireSiteAccess } from "../functions/_shared/site-access.js";
+import { isPublicRequest, requireSiteAccess } from "../functions/_shared/site-access.js";
 import { onRequest as middleware } from "../functions/_middleware.js";
 import { onRequestPost as login } from "../functions/api/private-login.js";
 import { onRequestPost as logout } from "../functions/api/private-logout.js";
@@ -53,11 +53,11 @@ check("password login validates server-side and keeps credentials out of respons
   assert.deepEqual(await correct.json(), { ok: true });
 });
 
-check("tampered, malformed and expired sessions cannot enter the site", async () => {
+check("tampered, malformed and expired sessions cannot enter owner tools", async () => {
   const tampered = cookie.slice(0, -1) + (cookie.endsWith("A") ? "B" : "A");
   for (const value of [tampered, "dishkai_session=malformed", "dishkai_session=a.b.c"]) {
     assert.equal(await hasValidSession(request("/", { headers: { Cookie: value } }), env), false);
-    assert.equal((await requireSiteAccess(request("/", { headers: { Cookie: value } }), env)).status, 302);
+    assert.equal((await requireSiteAccess(request("/data/internal/file.js", { headers: { Cookie: value } }), env)).status, 404);
   }
   const originalNow = Date.now;
   let expired;
@@ -79,8 +79,8 @@ check("earlier shared sessions are refused even when their signature and expiry 
     { ...sharedSessionPayload, version: 2 }]) {
     const headers = { Cookie: signedCookie(payload) };
     assert.equal(await hasValidSession(request("/", { headers }), env), false);
-    assert.equal((await requireSiteAccess(request("/", { headers }), env)).status, 302);
-    assert.equal((await requireSiteAccess(request("/api/analyze-menu-text", { method: "POST", headers }), env)).status, 401);
+    assert.equal((await requireSiteAccess(request("/data/internal/file.js", { headers }), env)).status, 404);
+    assert.equal((await requireSiteAccess(request("/api/unmatched-dishes", { method: "DELETE", headers }), env)).status, 401);
     const privateStatus = await status({ env, request: request("/api/private-status", { headers }) });
     assert.equal((await privateStatus.json()).authenticated, false);
   }
@@ -93,43 +93,34 @@ check("missing either secret closes protected pages and APIs even with a previou
     delete incomplete[key];
     const headers = { Cookie: cookie };
     assert.equal(await hasValidSession(request("/", { headers }), incomplete), false);
-    assert.equal((await requireSiteAccess(request("/", { headers }), incomplete)).status, 302);
-    assert.equal((await requireSiteAccess(request("/api/analyze-menu-text", { method: "POST", headers }), incomplete)).status, 503);
+    assert.equal((await requireSiteAccess(request("/data/internal/file.js", { headers }), incomplete)).status, 404);
+    assert.equal((await requireSiteAccess(request("/api/unmatched-dishes", { method: "DELETE", headers }), incomplete)).status, 503);
     const response = await login({ env: incomplete, request: request("/api/private-login", { method: "POST" }) });
     assert.equal(response.status, 503);
     assert.equal((await response.json()).error, "PRIVATE_ACCESS_CONFIG_ERROR");
   }
 });
 
-check("login and fixed showcase allowlist does not expose app assets, data or alternate paths", async () => {
-  for (const path of ["/login", "/login.html", "/login.js?v=test", "/login.css", "/assets/brand/dishkai-cloche-logo.svg", ...publicDemoPaths]) {
-    for (const method of ["GET", "HEAD"]) {
-      assert.equal(isPublicLoginRequest(request(path, { method })), true, `${method} ${path}`);
-      assert.equal(await requireSiteAccess(request(path, { method }), {}), null);
-    }
-    for (const method of ["POST", "OPTIONS", "PUT"]) {
-      assert.equal(isPublicLoginRequest(request(path, { method })), false, `${method} ${path}`);
-      assert.equal((await requireSiteAccess(request(path, { method }), env)).status, 401);
-    }
+check("only menu assets, rendered WebPs and scan endpoints are public", async () => {
+  for (const path of ["/", "/index.html", "/script.js", "/styles.css", "/ai-transparency", "/assets/brand/dishkai-cloche-logo.svg", "/assets/dishes/main/101001-carbonara.webp", "/assets/dishes/thumb/101001-carbonara.webp"]) {
+    for (const method of ["GET", "HEAD"]) assert.equal(await requireSiteAccess(request(path, { method }), {}), null);
+    assert.equal(isPublicRequest(request(path, { method: "POST" })), false);
   }
-  for (const path of ["/", "/index.html", "/script.js", "/styles.css", "/ai-transparency", "/login/private", "/login.js/extra",
-    "/login/", "/%6cogin.js", "/login%2ejs", "/assets/brand/other.svg", "/assets/dishes/main/example.webp", "/data/internal/dishes.js",
-    "/demo-data.js/extra", "/demo-data%2ejs", "/%64emo-data.js", "/assets/demo/", "/assets/demo/other.webp", "/assets/demo/carbonara.webp/extra",
-    "/assets/demo/carbonara%2ewebp", "/assets/demo/%63arbonara.webp", "/assets/dishes/main/101001-carbonara.webp",
-    "/assets/dishes/thumb/101001-carbonara.webp", "/data/internal/dishes/italian.js"]) {
+  for (const path of ["/assets/dishes/main/foo.webp", "/assets/dishes/raw/101001.png", "/data/internal/dishes.js", "/login.js", "/demo-data.js"]) {
+    assert.equal((await requireSiteAccess(request(path), env)).status, 404);
+  }
+  for (const path of ["/login", "/login.html", "/login/"]) {
     const response = await requireSiteAccess(request(path), env);
-    assert.equal(response.status, 302, path);
-    assert.equal(response.headers.get("Location"), "/login");
-    assert.equal(await response.text(), "");
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("Location"), "/");
   }
-  assert.equal((await requireSiteAccess(request("/login.js", { method: "OPTIONS" }), env)).status, 401);
 });
 
 check("unauthenticated APIs and preflight requests return JSON without forwarding", async () => {
   for (const method of ["GET", "POST", "OPTIONS", "HEAD"]) {
     let forwarded = false;
     const response = await middleware({
-      request: request("/api/analyze-menu-text", { method }), env,
+      request: request("/api/unmatched-dishes", { method }), env,
       next: () => { forwarded = true; throw new Error("Protected request must not be forwarded"); },
     });
     assert.equal(forwarded, false);
@@ -183,31 +174,19 @@ check("public session status declares configuration without exposing any secret"
   assert.deepEqual(await missing.json(), { ok: true, configured: false, authenticated: false });
 });
 
-check("all three menu endpoints enforce their own auth before reading a body or using AI", async () => {
-  const originalFetch = globalThis.fetch;
-  let aiCalled = false;
-  globalThis.fetch = async () => { aiCalled = true; throw new Error("AI must not run before auth"); };
-  try {
-    for (const endpoint of [analyzeText, analyzeLegacyText, analyzeImage]) {
-      for (const headers of [{}, { Cookie: sharedSessionCookie }]) {
-        const response = await endpoint({
-          request: request("/api/menu", { method: "POST", headers, body: "invalid input that must not be parsed" }),
-          env: { ...env, DISHKAI_MENU_BRIDGE_SECRET: "synthetic-menu-bridge-credential-for-tests" },
-          waitUntil: () => { throw new Error("No contribution before auth"); },
-        });
-        assert.equal(response.status, 401);
-        assert.equal((await response.json()).error, "PRIVATE_ACCESS_REQUIRED");
-      }
-    }
-    assert.equal(aiCalled, false);
-    const authenticated = await analyzeText({
-      request: request("/api/menu", { method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" },
-        body: JSON.stringify({ menuText: "Zorble Fantasia" }) }), env,
-      waitUntil: () => { throw new Error("Contribution is off by default"); },
-    });
-    assert.equal(authenticated.status, 200);
-    assert.equal((await authenticated.json()).items.length, 1);
-  } finally { globalThis.fetch = originalFetch; }
+check("public menu handlers accept anonymous requests and reject foreign origins", async () => {
+  for (const [route, handler] of [["analyze-menu", analyzeLegacyText], ["analyze-menu-text", analyzeText], ["analyze-menu-image", analyzeImage]]) {
+    const path = "/api/" + route;
+    assert.equal(await requireSiteAccess(request(path, { method: "POST" }), {}), null);
+    const foreign = request(path, { method: "POST", headers: { Origin: "https://other.test" } });
+    assert.equal((await handler({ request: foreign, env: {} })).status, 403);
+    const image = route.endsWith("image");
+    const body = image ? new FormData() : JSON.stringify({ menuText: "Pad Thai" });
+    if (image) body.set("image", new Blob(["fixture"], { type: "image/png" }), "menu.png");
+    const res = await handler({ request: request(path, { method: "POST", body }), env: {} });
+    if (image) assert.equal((await res.json()).error, "IMAGE_AI_NOT_CONFIGURED");
+    else assert.equal((await res.json()).items[0].matchedDishId, "pad-thai");
+  }
 });
 
 check("Pages invocation rules do not exempt any protected static files", async () => {
@@ -268,45 +247,17 @@ async function startLocalServer() {
   };
 }
 
-check("local server protects app pages, modules, dish images and APIs before serving them", async () => {
+check("local public menu works without credentials while owner data stays closed", async () => {
   const server = await startLocalServer();
-  const fetchLocal = (path, options = {}) => fetch(`${server.origin}${path}`, { redirect: "manual", ...options });
+  const fetchLocal = (path, options = {}) => fetch(server.origin + path, { redirect: "manual", ...options });
   try {
-    for (const path of ["/", "/index.html", "/script.js", "/styles.css", "/assets/dishes/main/example.webp", "/data/internal/example.js"]) {
-      const response = await fetchLocal(path);
-      assert.equal(response.status, 302, path);
-      assert.equal(response.headers.get("Location"), "/login");
-      assert.equal(await response.text(), "");
+    for (const path of ["/", "/index.html", "/script.js", "/styles.css", "/ai-transparency", "/assets/dishes/thumb/101001-carbonara.webp"]) {
+      assert.equal((await fetchLocal(path)).status, 200, path);
     }
-    const head = await fetchLocal("/script.js", { method: "HEAD" });
-    assert.equal(head.status, 302);
-    assert.equal(await head.text(), "");
-    for (const path of ["/api/analyze-menu", "/api/analyze-menu-text", "/api/analyze-menu-image", "/api/pdc-round"]) {
-      const response = await fetchLocal(path, { method: "POST", body: "must not be parsed" });
-      assert.equal(response.status, 401);
-    }
+    assert.equal((await fetchLocal("/login")).headers.get("Location"), "/");
+    assert.equal((await fetchLocal("/api/unmatched-dishes")).status, 401);
+    assert.equal((await fetchLocal("/data/internal/file.js")).status, 404);
     assert.equal((await fetchLocal("/api/analyze-menu-text", { method: "OPTIONS" })).status, 401);
-    assert.equal((await fetchLocal("/", { headers: { Cookie: sharedSessionCookie } })).status, 302);
-    assert.equal((await fetchLocal("/api/analyze-menu-text", { method: "POST", headers: { Cookie: sharedSessionCookie }, body: "must not be parsed" })).status, 401);
-    const publicLogo = await fetchLocal("/assets/brand/dishkai-cloche-logo.svg");
-    assert.equal(publicLogo.status, 200);
-    assert.match(await publicLogo.text(), /<svg/);
-    for (const path of publicDemoPaths) {
-      const response = await fetchLocal(path);
-      assert.equal(response.status, 200, path);
-      assert.ok((await response.arrayBuffer()).byteLength > 0, path);
-      const head = await fetchLocal(path, { method: "HEAD" });
-      assert.equal(head.status, 200, path);
-      assert.equal(await head.text(), "", path);
-      assert.equal((await fetchLocal(path, { method: "POST" })).status, 401, path);
-    }
-    for (const path of ["/assets/demo/other.webp", "/assets/demo/carbonara.webp/extra", "/demo-data.js/extra",
-      "/assets/dishes/main/101001-carbonara.webp", "/assets/dishes/thumb/101001-carbonara.webp", "/data/internal/dishes/italian.js"]) {
-      assert.equal((await fetchLocal(path)).status, 302, path);
-    }
-    const loginPage = await fetchLocal("/login");
-    assert.equal(loginPage.status, 200);
-    assert.equal((await loginPage.text()).includes('id="menuForm"'), false);
     const loggedIn = await fetchLocal("/api/private-login", { method: "POST",
       headers: { "Content-Type": "application/json", Origin: server.origin }, body: JSON.stringify({ accessCode: env.DISHKAI_PRIVATE_ACCESS_CODE }) });
     assert.equal(loggedIn.status, 200);
@@ -318,7 +269,7 @@ check("local server protects app pages, modules, dish images and APIs before ser
     assert.equal(unlocked.status, 200);
     assert.match(await unlocked.text(), /id="menuForm"/);
     assert.equal(unlocked.headers.get("Cache-Control"), "private, no-store");
-    const analyzed = await fetchLocal("/api/analyze-menu-text", { method: "POST", headers: { Cookie: localCookie, "Content-Type": "application/json" },
+    const analyzed = await fetchLocal("/api/analyze-menu-text", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ menuText: "Zorble Fantasia" }) });
     assert.equal(analyzed.status, 200);
     assert.equal((await analyzed.json()).items.length, 1);

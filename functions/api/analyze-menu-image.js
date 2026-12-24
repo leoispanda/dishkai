@@ -1,6 +1,6 @@
 import { json, readBoundedFormData } from "../_shared/http.js";
 import { MAX_MENU_IMAGE_REQUEST_BYTES, analyzeMenuImage } from "../_shared/menu-analysis.js";
-import { checkRateLimit, requirePrivateSession, requireSameOrigin, securityHeaders } from "../_shared/security.js";
+import { checkRateLimit, requireSameOrigin, securityHeaders } from "../_shared/security.js";
 import { recordUnmatchedDishes } from "../_shared/unmatched-dishes.js";
 
 export async function onRequestPost(context) {
@@ -9,9 +9,6 @@ export async function onRequestPost(context) {
     const crossOrigin = requireSameOrigin(request, json);
     if (crossOrigin) return crossOrigin;
 
-    const unauthorized = await requirePrivateSession(request, env, json);
-    if (unauthorized) return unauthorized;
-
     const limited = checkRateLimit(request, json, "analyze-menu-image", 10, 60_000);
     if (limited) return limited;
 
@@ -19,8 +16,8 @@ export async function onRequestPost(context) {
     const image = formData?.get("image");
     const result = await analyzeMenuImage({
       image,
-      sourceLanguage: formData?.get("sourceLanguage") || "auto",
-      targetLanguage: formData?.get("targetLanguage") || "en",
+      sourceLanguage: "auto",
+      targetLanguage: ["zh", "en", "nl"].includes(formData?.get("targetLanguage")) ? formData.get("targetLanguage") : "en",
       env,
     });
     if (result.ok && formData?.get("contributeUnknownDishes") === "true") {

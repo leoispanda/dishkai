@@ -1,5 +1,7 @@
 # DishKAI EU AI Act review
 
+> Scope update, 24 December 2026. The menu reader now accepts anonymous text and photos. Earlier owner-only assessments are historical. Reassess public use, data processing and provider arrangements separately. Administrator access remains restricted.
+
 Review date: **11 October 2026**. Original scope: the publicly available menu tool, its stored dish illustrations, optional generated estimate cards, unmatched-dish backlog, and private PDC room. The owner subsequently requested password protection for personal use and removal of the PDC feature in v0.2.45; those changes and their limits are recorded below. The original review scope is historical, while the capability table describes the current release. This is a documented engineering and operational assessment, not a legal certification. Provider contracts, staff training, the production KV contents, and the operator's legal identity were not inspected or verified. Only the limited hosting settings expressly noted below were read.
 
 ## Current legal basis

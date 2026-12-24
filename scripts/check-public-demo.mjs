@@ -3,7 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import { metadata } from "../data/internal/index.js";
-import { isPublicLoginRequest } from "../functions/_shared/site-access.js";
+import { isPublicRequest } from "../functions/_shared/site-access.js";
 
 const root = new URL("../", import.meta.url);
 const script = await readFile(new URL("demo-data.js", root), "utf8");
@@ -45,7 +45,7 @@ for (const dish of dishes) {
   const sourceImage = await readFile(new URL(`public/${sourcePaths[dish.id]}`, root));
   assert.equal(digest(rootImage), digest(sourceImage), "Retain existing image bytes and embedded provenance unchanged.");
   assert.equal(digest(publicImage), digest(sourceImage));
-  assert.equal(isPublicLoginRequest(new Request(`https://dishkai.test${dish.imagePath}`)), true);
-  assert.equal(isPublicLoginRequest(new Request(`https://dishkai.test/${sourcePaths[dish.id]}`)), false, "Publishing a demo copy must not unprotect the original image namespace.");
+  assert.equal(isPublicRequest(new Request(`https://dishkai.test${dish.imagePath}`)), false);
+  assert.equal(isPublicRequest(new Request(`https://dishkai.test/${sourcePaths[dish.id]}`)), true, "Menu thumbnails and full images are available without login.");
 }
 console.log("Public demo checks passed: three verified static examples, complete translations, no private fields, exact image bytes and bounded image access.");

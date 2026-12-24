@@ -7,80 +7,29 @@
   <meta name="description" content="DishKAI helps people understand unfamiliar menu names before ordering.">
   <title>DishKAI | Know the dish before you order</title>
   <link rel="icon" href="/assets/brand/dishkai-cloche-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0.2.48">
+  <link rel="stylesheet" href="/styles.css?v=0.2.49">
 </head>
-<body class="session-checking">
-  <div class="session-check-panel" role="status">
-    <p id="sessionStatus" data-i18n="sessionChecking">Checking your private session…</p>
-    <button id="retrySessionButton" class="button" type="button" hidden data-i18n="sessionRetry">Check session again</button>
-  </div>
+<body>
   <header class="topbar compact">
     <a class="brand" href="/" aria-label="DishKAI home">
       <span class="brand-mark"><img src="/assets/brand/dishkai-cloche-logo.svg" alt=""></span>
       <span class="brand-wordmark"><span>Dish</span><span>KAI</span></span>
     </a>
     <div class="app-meta" aria-label="Application status">
-      <span id="appVersion">Private beta</span>
+      <span id="appVersion">DishKAI</span>
       <span id="visitCount">Visits: 0</span>
     </div>
-    <button id="privateLogoutTop" class="internal-button session-lock" type="button" hidden data-i18n="privateLogout">Sign out</button>
   </header>
 
   <main>
-    <section id="legalGate" class="legal-gate section" aria-label="Legal and safety confirmation">
-      <div class="legal-gate-copy">
-        <h1 data-i18n="legalGateTitle">Before using DishKAI</h1>
-        <p class="subtitle" data-i18n="legalGateSubtitle">Please confirm the safety and privacy limits first. Then you can enter the menu tool.</p>
-        <div class="gate-language" aria-label="Language">
-          <p data-i18n="legalLanguageLabel">Choose your language</p>
-          <div class="lang-toggle gate-lang-toggle">
-            <button type="button" data-ui-lang="en">English</button>
-            <button type="button" data-ui-lang="zh">中文</button>
-            <button type="button" data-ui-lang="nl">Nederlands</button>
-          </div>
-        </div>
-      </div>
-      <section class="legal-panel legal-panel-standalone" aria-label="Legal and safety disclaimer">
-        <div>
-          <h2 data-i18n="legalTitle">Use DishKAI as an experimental menu reference only.</h2>
-        </div>
-        <details class="legal-details">
-          <summary><span data-i18n="footerDisclaimerLabel">View disclaimer</span></summary>
-          <ul>
-            <li data-i18n="legalPrivate">DishKAI is a private AI application experiment for menu understanding. It is not a professional, medical, nutritional, allergy, legal, or restaurant advisory service.</li>
-            <li data-i18n="legalAccuracy">Dish names, ingredients, allergens, dietary flags, translations, images, AI estimates, and ordering advice may be incomplete, outdated, mistranslated, or wrong.</li>
-            <li data-i18n="legalAllergy">Do not rely on DishKAI for allergies, pregnancy, medical conditions, religious restrictions, food safety, alcohol, raw food, or other high-risk decisions. Ask the restaurant directly.</li>
-            <li data-i18n="legalPrivacy">Upload only the menu. Do not include faces, payment details, addresses, phone numbers, private conversations, or other personal or sensitive information. See the data notice for AI processing and optional contributions.</li>
-            <li data-i18n="legalResponsibility">You choose what to upload and order. These limitations do not exclude rights or responsibilities that applicable law does not allow us to exclude.</li>
-          </ul>
-        </details>
-        <label class="legal-acceptance">
-          <input id="legalAccepted" type="checkbox">
-          <span data-i18n="legalAccept">I understand the menu-reference and safety limits. This does not consent to optional data contributions.</span>
-        </label>
-        <button id="enterAppButton" class="button primary" type="button" data-i18n="enterApp">Enter DishKAI</button>
-        <p id="legalGateStatus" class="status" role="status"></p>
-      </section>
-    </section>
-
-    <div id="appShell" hidden>
+    <div id="appShell">
     <section id="home" class="hero section">
       <div class="hero-copy">
         <h1 data-i18n="heroTitle">Menu Scan</h1>
-        <p id="scanHint" class="subtitle" data-i18n="heroSubtitle">Choose a menu photo to scan it automatically.</p>
+        <p id="scanHint" class="subtitle" data-i18n="heroSubtitle">Choose a photo to scan it automatically, or paste your menu below.</p>
       </div>
 
-      <section id="privateAccess" class="private-access-panel" aria-label="Private access" hidden>
-        <p class="eyebrow" data-i18n="privateAccessEyebrow">Private experiment</p>
-        <h2 data-i18n="privateAccessTitle">Your AI application workspace.</h2>
-        <p data-i18n="unauthorizedNotice">Menu analysis requires a private session.</p>
-        <div class="private-actions">
-          <button id="privateLogout" class="button" type="button" data-i18n="privateLogout">Sign out</button>
-        </div>
-        <p id="privateAccessStatus" class="status" role="status"></p>
-      </section>
-
-      <form id="menuForm" class="analysis-panel">
+      <form id="menuForm" class="analysis-panel" method="post">
         <label class="button primary scan-photo">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z" stroke-linejoin="round"/>
@@ -100,11 +49,11 @@
               <option value="nl">Nederlands</option>
             </select>
           </label>
-          <details class="text-fallback">
-            <summary id="textLabel" data-i18n="textMode">Paste text</summary>
-            <textarea id="menuText" name="menuText" rows="4" aria-labelledby="textLabel" data-i18n-placeholder="menuTextPlaceholder"></textarea>
-            <button id="generateButton" class="button" type="submit" data-i18n="generate">Analyze menu</button>
-          </details>
+          <div class="text-fallback">
+            <label for="menuText" id="textLabel" data-i18n="textMode">Paste text</label>
+            <textarea id="menuText" name="menuText" rows="3" maxlength="12000" aria-labelledby="textLabel" data-i18n-placeholder="menuTextPlaceholder"></textarea>
+            <button id="generateButton" class="button" type="submit" data-i18n="generate">Generate visual menu</button>
+          </div>
         </div>
 
         <div class="ai-interaction-note" role="note">
@@ -171,7 +120,7 @@
               <li data-i18n="aiCheckSafety">raw ingredients, alcohol, and any food-safety concerns</li>
             </ul>
           </div>
-          <p data-i18n="aiTransparencyIndependent">DishKAI is a personally operated private menu-understanding experiment for exploring AI application development. Questions or feedback: hello@dishkai.com.</p>
+          <p data-i18n="aiTransparencyIndependent">DishKAI is a personally operated menu tool for exploring AI application development. Questions or feedback: hello@dishkai.com.</p>
           <p data-i18n="aiTransparencyBoundary">DishKAI is not a medical, nutritional, allergy, or professional food-safety advisory service. Familiarity or ordering tags do not mean allergy-safe.</p>
           <p data-i18n="aiTransparencyLabelsIntro">Labels distinguish how a menu was read, where dish knowledge comes from, and whether an image was generated. A database match is not a guarantee of the restaurant's ingredients.</p>
 
@@ -181,8 +130,8 @@
             <p data-i18n="aiDataRetention">Storage: this menu-processing code does not save uploaded photos or full menus. AI providers and hosting services may process or retain data under their account settings and terms; DishKAI does not promise that they retain nothing or never use data for training.</p>
             <p data-i18n="aiDataContribution">Optional contributions: the unchecked box shares only unknown dish-name suggestions and limited language/source metadata for knowledge-base improvement, retained for up to 90 days. Analysis works without this option. Do not include personal information in dish names.</p>
             <p data-i18n="aiDataLegacy">Previously collected unknown-dish records need a separate operator review and deletion or retention decision; this update does not claim they have already been cleared.</p>
-            <p data-i18n="aiDataLocal">This browser stores your language, safety acknowledgment, and local usage counts. Private login uses a session cookie. Clear site data to remove your saved preferences and counts.</p>
-            <p data-i18n="aiDataRights">For an incorrect result, privacy question, or access/deletion request, contact hello@dishkai.com. You may also contact your competent data-protection authority. The safety acknowledgment is not consent to optional contributions.</p>
+            <p data-i18n="aiDataLocal">This browser stores your language and local usage counts. Clear site data to remove your saved preferences and counts.</p>
+            <p data-i18n="aiDataRights">For an incorrect result, privacy question, or access/deletion request, contact hello@dishkai.com. You may also contact your competent data-protection authority.</p>
             <h3 data-i18n="aiDataTermsTitle">Provider data terms</h3>
             <ul>
               <li><a href="https://platform.openai.com/docs/guides/your-data">OpenAI API</a></li>
@@ -221,7 +170,7 @@
       <div class="footer-intro">
         <div class="footer-brand">
           <span class="footer-logo">DishKAI</span>
-          <span id="footerVersion" class="footer-version">Private beta</span>
+          <span id="footerVersion" class="footer-version">DishKAI</span>
         </div>
         <div class="footer-summary">
           <span class="footer-tagline" data-i18n="footerText">Know the dish with AI before you order.</span>
@@ -237,7 +186,7 @@
           <div class="footer-disclaimer-body">
             <strong data-i18n="legalTitle">Use DishKAI as an experimental menu reference only.</strong>
             <ul>
-              <li data-i18n="legalPrivate">DishKAI is a private AI application experiment for menu understanding. It is not a professional, medical, nutritional, allergy, legal, or restaurant advisory service.</li>
+              <li data-i18n="legalPrivate">DishKAI is an AI tool for menu understanding. It is not a professional, medical, nutritional, allergy, legal, or restaurant advisory service.</li>
               <li data-i18n="legalAccuracy">Dish names, ingredients, allergens, dietary flags, translations, images, AI estimates, and ordering advice may be incomplete, outdated, mistranslated, or wrong.</li>
               <li data-i18n="legalAllergy">Do not rely on DishKAI for allergies, pregnancy, medical conditions, religious restrictions, food safety, alcohol, raw food, or other high-risk decisions. Ask the restaurant directly.</li>
               <li data-i18n="legalPrivacy">Upload only the menu. Do not include faces, payment details, addresses, phone numbers, private conversations, or other personal or sensitive information. See the data notice for AI processing and optional contributions.</li>
@@ -253,6 +202,6 @@
     </div>
   </footer>
 
-  <script src="script.js?v=0.2.48"></script>
+  <script src="/script.js?v=0.2.49"></script>
 </body>
 </html>

@@ -23,17 +23,11 @@ Do not prioritize user login, payment, restaurant maps, social sharing, full rec
 
 DishKAI homepage should stay minimal and action-first.
 
-## Current Access Mode — 11 October 2026
+## Public menu access — 24 December 2026
 
-Leo requested a password gate to use DishKAI as a personal AI application experiment. Require a server-verified session for menu analysis, the main application, dish data and dish images; keep only the dedicated login page/assets and authentication endpoints accessible without a session. Reuse the existing backend access-code/session configuration without exposing or changing credentials. This is a narrow access-control exception to the instruction not to prioritise user login; do not build accounts or a profile system. Preserve the menu-understanding product flow after login. Private access does not itself establish a legal exemption. Historical deployments and credentials previously shared with others require separate owner decisions; do not silently reopen public access.
+Leo authorized anonymous menu scanning and visual results on DishKAI and the MapKAI menu reader. Serve the live form immediately with visible AI, data and food-safety information. Keep optional contributions unchecked. Only serve the required menu assets, dish WebPs and analysis routes publicly. Retain origin checks, bounded uploads, rate limits, authenticated backend budget checks and private administration. Do not expose owner data, secrets or historical previews. The old login showcase is retired.
 
-Leo subsequently authorised restricting historical deployment access and requested a new password. Keep passwords solely in secure server configuration, never public source or notices; credential entry/saving in the browser is an owner handoff. Reject sessions issued before the owner-only cutover. The public login notice should explain the owner's personal decision based on European AI regulations and potential risks, without asserting a legal requirement to add a password or a blanket exemption. Historical hash/branch URLs now have a Cloudflare Access allowlist for only the owner's account email; do not broaden it without owner authorisation.
-
-The visitor notice identifies Leo's personal AI exploration tool and invites his close friends to contact him if interested. Keep English visible on the default Chinese login page as requested. This invitation is a contact request, not permission to share credentials or grant access. Reassess the scope before enabling live use by others; do not assume the personal-use exception covers it.
-
-Leo subsequently requested a polished public product demo. The `/login` page now showcases three fixed Italian dishes with a clickable Knowledge Card preview, with password entry in a secondary owner-access section. Only the exact `/demo-data.js` and three `/assets/demo/*.webp` filenames in the access allowlist are public, alongside the existing login assets. Keep this curated snapshot separate from the private database. Demo interactions must stay local and must not call analysis APIs, accept uploads or infer new dish content. The main app, database, original dish assets and live AI remain protected. Explain that the sample demo is public and actual tools are private; do not describe the entire website as closed or claim the demo creates a legal exemption.
-
-Leo requested removal of Personal PDC in v0.2.45. Keep DishKAI focused on menu understanding; do not restore the personal-decision feature, its API or role/round logic. The main app removes only its two obsolete browser-storage keys on startup, preserving menu preferences. The public sample and private menu access remain in place.
+Leo requested removal of Personal PDC in v0.2.45. Keep DishKAI focused on menu understanding; do not restore the personal-decision feature, its API or role/round logic. The main app removes only its two obsolete browser-storage keys on startup, preserving menu preferences. The live public menu is the entry point.
 
 The output should first be an ordered list, not large visual cards.
 

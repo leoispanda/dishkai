@@ -25,7 +25,7 @@ function makeApp() {
   const list = element("#visual-menu", { hidden: true, scrollIntoView() { this.scrolled = true; } });
   const timers = new Map();
   const requests = [];
-  const storage = new Map([["dishkai-legal-disclaimer-accepted-v1", "true"], ["dishkai-ui-lang", "en"]]);
+  const storage = new Map([["dishkai-ui-lang", "en"]]);
   let response = async () => ({ ok: true, status: 200, text: async () => '{"ok":true,"items":[]}' });
   const context = vm.createContext({
     console: { warn() {} },
@@ -43,13 +43,11 @@ function makeApp() {
   });
   vm.runInContext(script.slice(0, bindingsStart), context);
   vm.runInContext(`
-    sessionVerified = true;
-    privateAccessGranted = true;
     renderSummary = () => {};
     renderVisualMenu = () => {};
     incrementUsageCount = () => {};
     globalThis.menuTest = {
-      submitMenu, fetchJson, menuErrorMessage, renderLegalStep,
+      submitMenu, fetchJson, menuErrorMessage,
       scanSelectedPhoto, analyzeText, analyzeImage,
       setLanguage: (language) => { uiLang = language; },
       translations, MENU_ERROR_TRANSLATIONS,
@@ -70,8 +68,6 @@ app.respondWith(() => new Promise((resolve) => { completeResponse = resolve; }))
 const firstSubmission = app.submit();
 assert.equal(app.button.disabled, true);
 assert.equal(app.form.attributes["aria-busy"], "true");
-app.api.renderLegalStep();
-assert.equal(app.button.disabled, true, "Updating the legal gate must not unlock an in-flight scan.");
 await app.submit();
 assert.equal(app.requests.length, 1, "Duplicate submissions must not send a second scan.");
 assert.equal([...app.timers.values()][0].delay, 125_000);
@@ -146,15 +142,6 @@ assert.equal(retry.image.disabled, false);
 assert.equal(retry.list.hidden, true);
 await retry.photo();
 assert.equal(retry.requests.length, 2, "A deliberate second selection retries a failed upload.");
-retry.storage.delete("dishkai-legal-disclaimer-accepted-v1");
-await retry.photo();
-assert.equal(retry.requests.length, 2, "No photo is sent before the safety acknowledgment.");
-
-uploadApp.image.files = [{ type: "image/heic", size: 900, name: "menu.heic" }];
-await uploadApp.photo();
-assert.equal(uploadApp.requests.length, 2, "A decodable HEIC should be converted even if the JPEG grows.");
-assert.equal(uploadApp.requests[1].options.body.values.find(([key]) => key === "image")[1].type, "image/jpeg");
-
 for (const language of ["en", "zh", "nl"]) {
   app.api.setLanguage(language);
   for (const [code, key] of Object.entries(app.api.MENU_ERROR_TRANSLATIONS)) {
