@@ -17,6 +17,7 @@ export async function onRequestPost(context) {
   const result = await analyzeMenuText({
     menuText: body.menuText,
     sourceLanguage: "auto",
+    progressive: true,
     targetLanguage: ["zh", "en", "nl"].includes(body.targetLanguage) ? body.targetLanguage : "en",
     env,
   });

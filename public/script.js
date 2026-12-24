@@ -1,4 +1,4 @@
-const APP_VERSION = "DishKAI v0.2.50";
+const APP_VERSION = "DishKAI v0.2.51";
 const VISIT_COUNT_KEY = "dishkai-local-visit-count";
 const USAGE_COUNT_KEY = "dishkai-local-usage-count";
 const MENU_IMAGE_MAX_EDGE = 1800;
@@ -11,7 +11,7 @@ const TRANSPARENCY_PATH = "/ai-transparency";
 
 const translations = {
   en: {
-    uploadProcessingNotice: "DishKAI sends menu text and photos through MapKAI to OpenAI for recognition. Avoid personal information.",
+    uploadProcessingNotice: "DishKAI uses OpenAI via MapKAI to read menus and create guides and illustrations for unlisted dishes. Avoid personal information.",
     dataNoticeLink: "AI and data details",
     contributeUnknownDishes: "Optional: share unknown dish-name suggestions to improve DishKAI (kept for up to 90 days). No photo or full menu is saved for this contribution.",
     compositionEstimateNote: "Estimated composition. Actual ingredients and proportions vary by restaurant.",
@@ -55,7 +55,7 @@ const translations = {
     footerVisitTotalLabel: "Total views",
     footerUsageTotalLabel: "Uses",
     legalEyebrow: "Important disclaimer",
-    dietary: "Dietary notes", scanAgain: "Scan again for a new AI estimate in this language, or switch back to see the original.",
+    dietary: "Dietary notes",
     legalTitle: "Use as a menu guide only.",
     legalPrivate: "DishKAI is an AI tool for menu understanding. It is not a professional, medical, nutritional, allergy, legal, or restaurant advisory service.",
     legalAccuracy: "AI may misread or mistranslate the menu. Images are illustrations. Taste, texture, proportions and ingredients can differ by restaurant.",
@@ -63,10 +63,10 @@ const translations = {
     legalPrivacy: "Upload only the menu. Do not include faces, payment details, addresses, phone numbers, private conversations, or other personal or sensitive information. See the data notice for AI processing and optional contributions.",
     legalResponsibility: "You choose what to upload and order. These limitations do not exclude rights or responsibilities that applicable law does not allow us to exclude.",
     visitCountLabel: "Local visits",
-    matched: "matched", universal: "universal", unmatched: "Not in starter database yet", aiEstimated: "AI estimate", tapForDetails: "Tap for details", tapForUniversal: "Universal ordering guide", tapForEstimate: "Tap for note", aiGenerated: "AI-generated estimate. Not yet verified in DishKAI database.", universalGuidance: "Universal guidance, not a verified fixed dish.", aiImageLabel: "AI-generated visual reference. Actual dish may vary by restaurant.", aiInteractionDisclosure: "AI can misread dishes. Check the menu and confirm ingredients and allergens with staff.", safetyNote: "Ingredients and allergens are not confirmed by the restaurant. Ask staff about actual ingredients, substitutions, and cross-contact.", potentialAllergens: "Potential allergens & watch-outs", aiGeneratedLabel: "AI-generated", aiAssistedLabel: "AI-assisted", preparedContentLabel: "DishKAI knowledge base", localRuleBasedLabel: "Rule-based guidance", aiGeneratedImageLabel: "AI-generated image", aiTransparencyBack: "Back to DishKAI", aiTransparencyEyebrow: "AI Transparency", aiTransparencyTitle: "AI Transparency", aiTransparencySubtitle: "How AI is used across DishKAI.", aiTransparencyIntro: "DishKAI uses AI to read menu photos, extract and normalise dish names, and help match them to a stored knowledge base. Optional AI estimates may describe dishes that are not in the database.", aiTransparencyContentMix: "Menu reading and dish knowledge are separate. Stored knowledge may include AI-assisted drafting and project checks; it is general dish information, not confirmation of a restaurant's recipe. Live AI estimates are temporary and unverified.", aiTransparencyLimitations: "AI can misread a menu, translate incorrectly, match the wrong dish, or miss ingredients and allergens. Composition percentages are estimates; recipes and cross-contact risks vary by restaurant.", aiTransparencyPurpose: "DishKAI helps you understand unfamiliar menu names before ordering. It does not provide recipes or certify whether food is safe for you.", aiTransparencyCheckIntro: "Before ordering, confirm with the restaurant:", aiCheckIngredients: "actual ingredients", aiCheckAllergens: "allergens and cross-contact", aiCheckDietary: "dietary and religious restrictions", aiCheckSubstitutions: "substitutions and restaurant variations", aiCheckSafety: "raw ingredients, alcohol, and any food-safety concerns", aiTransparencyIndependent: "DishKAI is a personally operated menu tool for exploring AI application development. Questions or feedback: hello@dishkai.com.", aiTransparencyBoundary: "DishKAI is not a medical, nutritional, allergy, or professional food-safety advisory service. Familiarity or ordering tags do not mean allergy-safe.", aiTransparencyLabelsIntro: "Labels distinguish how a menu was read, where dish knowledge comes from, and whether an image was generated. A database match is not a guarantee of the restaurant's ingredients.", aiTransparencyLabelsTitle: "Transparency labels", aiLabelGenerated: "AI-generated", aiLabelGeneratedDescription: "A live AI estimate or an image generated by AI. Live dish estimates are unverified; generated images are illustrations rather than restaurant photographs.", aiLabelAssisted: "AI-assisted", aiLabelAssistedDescription: "AI helped read, extract, translate, or organise the menu. The dish description may separately come from stored knowledge.", aiLabelPrepared: "DishKAI knowledge base", aiLabelPreparedDescription: "General dish information stored in advance. It is not live AI output or restaurant confirmation; it may have involved AI-assisted drafting and project checks.", aiLabelLocal: "Rule-based guidance", aiLabelLocalDescription: "A result assembled from stored dish data or deterministic matching rules.", original: "Original", familiar: "Familiar", verdict: "Order verdict", description: "What it is", preparation: "How it is usually prepared", composition: "Estimated composition", taste: "Basic taste", flavor: "Distinctive flavor", texture: "Texture", watchOut: "Watch out", variations: "Common variations", disclaimer: "Visual note", summary: "items", unknownNote: "This dish is not in the starter database yet."
+    matched: "matched", universal: "universal", unmatched: "Not in starter database yet", aiEstimated: "AI estimate", tapForDetails: "Tap for details", tapForUniversal: "Universal ordering guide", tapForEstimate: "Tap for note", aiGenerated: "AI-generated estimate. Not yet verified in DishKAI database.", universalGuidance: "Universal guidance, not a verified fixed dish.", aiImageLabel: "AI-generated visual reference. Actual dish may vary by restaurant.", aiInteractionDisclosure: "AI can misread dishes. Check the menu and confirm ingredients and allergens with staff.", safetyNote: "Ingredients and allergens are not confirmed by the restaurant. Ask staff about actual ingredients, substitutions, and cross-contact.", potentialAllergens: "Potential allergens & watch-outs", aiGeneratedLabel: "AI-generated", aiAssistedLabel: "AI-assisted", preparedContentLabel: "DishKAI knowledge base", localRuleBasedLabel: "Rule-based guidance", aiGeneratedImageLabel: "AI-generated image", aiTransparencyBack: "Back to DishKAI", aiTransparencyEyebrow: "AI Transparency", aiTransparencyTitle: "AI Transparency", aiTransparencySubtitle: "How AI is used across DishKAI.", aiTransparencyIntro: "DishKAI uses AI to read menu photos, extract and normalise dish names, and help match them to a stored knowledge base. For unlisted dishes, AI creates temporary guides in three languages and illustrative images.", aiTransparencyContentMix: "Menu reading and dish knowledge are separate. Stored knowledge may include AI-assisted drafting and project checks; it is general dish information, not confirmation of a restaurant's recipe. Live AI estimates are temporary and unverified.", aiTransparencyLimitations: "AI can misread a menu, translate incorrectly, match the wrong dish, or miss ingredients and allergens. Composition percentages are estimates; recipes and cross-contact risks vary by restaurant.", aiTransparencyPurpose: "DishKAI helps you understand unfamiliar menu names before ordering. It does not provide recipes or certify whether food is safe for you.", aiTransparencyCheckIntro: "Before ordering, confirm with the restaurant:", aiCheckIngredients: "actual ingredients", aiCheckAllergens: "allergens and cross-contact", aiCheckDietary: "dietary and religious restrictions", aiCheckSubstitutions: "substitutions and restaurant variations", aiCheckSafety: "raw ingredients, alcohol, and any food-safety concerns", aiTransparencyIndependent: "DishKAI is a personally operated menu tool for exploring AI application development. Questions or feedback: hello@dishkai.com.", aiTransparencyBoundary: "DishKAI is not a medical, nutritional, allergy, or professional food-safety advisory service. Familiarity or ordering tags do not mean allergy-safe.", aiTransparencyLabelsIntro: "Labels distinguish how a menu was read, where dish knowledge comes from, and whether an image was generated. A database match is not a guarantee of the restaurant's ingredients.", aiTransparencyLabelsTitle: "Transparency labels", aiLabelGenerated: "AI-generated", aiLabelGeneratedDescription: "A live AI estimate or an image generated by AI. Live dish estimates are unverified; generated images are illustrations rather than restaurant photographs.", aiLabelAssisted: "AI-assisted", aiLabelAssistedDescription: "AI helped read, extract, translate, or organise the menu. The dish description may separately come from stored knowledge.", aiLabelPrepared: "DishKAI knowledge base", aiLabelPreparedDescription: "General dish information stored in advance. It is not live AI output or restaurant confirmation; it may have involved AI-assisted drafting and project checks.", aiLabelLocal: "Rule-based guidance", aiLabelLocalDescription: "A result assembled from stored dish data or deterministic matching rules.", original: "Original", familiar: "Familiar", verdict: "Order verdict", description: "What it is", preparation: "How it is usually prepared", composition: "Estimated composition", taste: "Basic taste", flavor: "Distinctive flavor", texture: "Texture", watchOut: "Watch out", variations: "Common variations", disclaimer: "Visual note", summary: "items", unknownNote: "This dish is not in the starter database yet."
   },
   zh: {
-    uploadProcessingNotice: "DishKAI 会通过 MapKAI 后端将菜单文字和照片发送给 OpenAI 识别。请勿上传个人信息。",
+    uploadProcessingNotice: "DishKAI 会通过 MapKAI 后端将菜单发送给 OpenAI 识别，并为未收录菜品生成介绍和示意图。请勿上传个人信息。",
     dataNoticeLink: "AI 与数据处理说明",
     contributeUnknownDishes: "可选：分享未收录菜名建议，帮助完善 DishKAI（最多保留 90 天）。此贡献不会保存照片或完整菜单。",
     compositionEstimateNote: "成分比例仅为估算，实际配料与比例因餐厅而异。",
@@ -110,7 +110,7 @@ const translations = {
     footerVisitTotalLabel: "总浏览次数",
     footerUsageTotalLabel: "使用次数",
     legalEyebrow: "重要免责声明",
-    dietary: "饮食提示", scanAgain: "如需此语言的 AI 估算，请重新扫描。切回原语言可查看原估算。",
+    dietary: "饮食提示",
     legalTitle: "仅作为菜单参考工具使用。",
     legalPrivate: "DishKAI 是 AI 菜单助手，用于理解菜单，不是专业、医疗、营养、过敏、法律或餐厅顾问服务。",
     legalAccuracy: "AI 可能识别或翻译错误。图片仅为示意，口味、口感、配料及比例以餐厅实际出品为准。",
@@ -118,10 +118,10 @@ const translations = {
     legalPrivacy: "只上传菜单，请勿包含人脸、支付信息、地址、电话号码、私人对话或其他个人、敏感信息。AI 处理与可选贡献见数据说明。",
     legalResponsibility: "请自行选择上传内容和所点菜品。以上限制不排除适用法律规定不能排除的权利或责任。",
     visitCountLabel: "本机访问次数",
-    matched: "已匹配", universal: "通用项", unmatched: "暂未收录", aiEstimated: "AI 估算", tapForDetails: "点击查看详情", tapForUniversal: "通用点餐参考", tapForEstimate: "点击查看未收录提示", aiGenerated: "AI 估算结果，尚未进入 DishKAI 已验证数据库。", universalGuidance: "通用参考，不是已验证固定菜。", aiImageLabel: "AI 生成的视觉参考。实际菜品可能因餐厅而异。", aiInteractionDisclosure: "AI 可能读错菜名。请核对原菜单，并向店员确认配料和过敏原。", safetyNote: "成分和过敏原未经餐厅确认。请向店员询问实际配料、替代食材及交叉接触风险。", potentialAllergens: "可能过敏原和注意事项", aiGeneratedLabel: "AI 生成", aiAssistedLabel: "AI 辅助", preparedContentLabel: "DishKAI 知识库", localRuleBasedLabel: "规则参考", aiGeneratedImageLabel: "AI 生成图片", aiTransparencyBack: "返回 DishKAI", aiTransparencyEyebrow: "AI 透明度", aiTransparencyTitle: "AI 透明度", aiTransparencySubtitle: "AI 如何参与 DishKAI。", aiTransparencyIntro: "DishKAI 使用 AI 读取菜单照片、提取并规范菜名，协助匹配预存知识库。对于未收录菜品，可选 AI 估算会提供临时说明。", aiTransparencyContentMix: "菜单识别与菜品知识是不同环节。预存知识可能经过 AI 辅助起草和项目检查，属于通用菜品信息，不代表餐厅配方确认。实时 AI 估算是临时、未验证的内容。", aiTransparencyLimitations: "AI 可能读错菜单、误译、匹配错菜品或漏掉成分和过敏原。成分比例只是估算，实际配方和交叉接触风险因餐厅而异。", aiTransparencyPurpose: "DishKAI 帮助你在点餐前理解陌生菜名，不提供菜谱，也不认证食物对你是否安全。", aiTransparencyCheckIntro: "点餐前，请向餐厅确认：", aiCheckIngredients: "实际配料", aiCheckAllergens: "过敏原与交叉接触风险", aiCheckDietary: "饮食与宗教限制", aiCheckSubstitutions: "替代食材与餐厅做法变化", aiCheckSafety: "生食、酒精及其他食品安全疑问", aiTransparencyIndependent: "DishKAI 是个人运营的菜单解读工具，用于探索 AI 应用开发。如有问题或反馈，请联系 hello@dishkai.com。", aiTransparencyBoundary: "DishKAI 不是医疗、营养、过敏或专业食品安全咨询服务。熟悉程度和点餐标签不代表过敏安全。", aiTransparencyLabelsIntro: "标签区分菜单识别方式、菜品知识来源和图片是否由 AI 生成。匹配到数据库不保证餐厅的实际配料。", aiTransparencyLabelsTitle: "透明度标签", aiLabelGenerated: "AI 生成", aiLabelGeneratedDescription: "实时 AI 估算或 AI 生成图片。实时菜品估算未经验证；生成图片属于示意图，不是餐厅实拍。", aiLabelAssisted: "AI 辅助", aiLabelAssistedDescription: "AI 协助读取、提取、翻译或整理菜单，菜品说明则可能来自独立的预存知识。", aiLabelPrepared: "DishKAI 知识库", aiLabelPreparedDescription: "提前存储的通用菜品信息，不是实时 AI 输出或餐厅确认，可能经过 AI 辅助起草与项目检查。", aiLabelLocal: "规则参考", aiLabelLocalDescription: "依据存储的菜品数据或确定性匹配规则整理的结果。", original: "原始菜名", familiar: "熟悉名称", verdict: "点餐建议", description: "这是什么", preparation: "常见做法风格", composition: "估算成分", taste: "基础味道", flavor: "特色风味", texture: "口感", watchOut: "注意事项", variations: "常见变体", disclaimer: "图片说明", summary: "项", unknownNote: "这道菜暂时还不在 DishKAI 初始数据库中。"
+    matched: "已匹配", universal: "通用项", unmatched: "暂未收录", aiEstimated: "AI 估算", tapForDetails: "点击查看详情", tapForUniversal: "通用点餐参考", tapForEstimate: "点击查看未收录提示", aiGenerated: "AI 估算结果，尚未进入 DishKAI 已验证数据库。", universalGuidance: "通用参考，不是已验证固定菜。", aiImageLabel: "AI 生成的视觉参考。实际菜品可能因餐厅而异。", aiInteractionDisclosure: "AI 可能读错菜名。请核对原菜单，并向店员确认配料和过敏原。", safetyNote: "成分和过敏原未经餐厅确认。请向店员询问实际配料、替代食材及交叉接触风险。", potentialAllergens: "可能过敏原和注意事项", aiGeneratedLabel: "AI 生成", aiAssistedLabel: "AI 辅助", preparedContentLabel: "DishKAI 知识库", localRuleBasedLabel: "规则参考", aiGeneratedImageLabel: "AI 生成图片", aiTransparencyBack: "返回 DishKAI", aiTransparencyEyebrow: "AI 透明度", aiTransparencyTitle: "AI 透明度", aiTransparencySubtitle: "AI 如何参与 DishKAI。", aiTransparencyIntro: "DishKAI 使用 AI 读取菜单照片、提取并规范菜名，协助匹配预存知识库。对于未收录菜品，AI 估算会提供临时说明。", aiTransparencyContentMix: "菜单识别与菜品知识是不同环节。预存知识可能经过 AI 辅助起草和项目检查，属于通用菜品信息，不代表餐厅配方确认。实时 AI 估算是临时、未验证的内容。", aiTransparencyLimitations: "AI 可能读错菜单、误译、匹配错菜品或漏掉成分和过敏原。成分比例只是估算，实际配方和交叉接触风险因餐厅而异。", aiTransparencyPurpose: "DishKAI 帮助你在点餐前理解陌生菜名，不提供菜谱，也不认证食物对你是否安全。", aiTransparencyCheckIntro: "点餐前，请向餐厅确认：", aiCheckIngredients: "实际配料", aiCheckAllergens: "过敏原与交叉接触风险", aiCheckDietary: "饮食与宗教限制", aiCheckSubstitutions: "替代食材与餐厅做法变化", aiCheckSafety: "生食、酒精及其他食品安全疑问", aiTransparencyIndependent: "DishKAI 是个人运营的菜单解读工具，用于探索 AI 应用开发。如有问题或反馈，请联系 hello@dishkai.com。", aiTransparencyBoundary: "DishKAI 不是医疗、营养、过敏或专业食品安全咨询服务。熟悉程度和点餐标签不代表过敏安全。", aiTransparencyLabelsIntro: "标签区分菜单识别方式、菜品知识来源和图片是否由 AI 生成。匹配到数据库不保证餐厅的实际配料。", aiTransparencyLabelsTitle: "透明度标签", aiLabelGenerated: "AI 生成", aiLabelGeneratedDescription: "实时 AI 估算或 AI 生成图片。实时菜品估算未经验证；生成图片属于示意图，不是餐厅实拍。", aiLabelAssisted: "AI 辅助", aiLabelAssistedDescription: "AI 协助读取、提取、翻译或整理菜单，菜品说明则可能来自独立的预存知识。", aiLabelPrepared: "DishKAI 知识库", aiLabelPreparedDescription: "提前存储的通用菜品信息，不是实时 AI 输出或餐厅确认，可能经过 AI 辅助起草与项目检查。", aiLabelLocal: "规则参考", aiLabelLocalDescription: "依据存储的菜品数据或确定性匹配规则整理的结果。", original: "原始菜名", familiar: "熟悉名称", verdict: "点餐建议", description: "这是什么", preparation: "常见做法风格", composition: "估算成分", taste: "基础味道", flavor: "特色风味", texture: "口感", watchOut: "注意事项", variations: "常见变体", disclaimer: "图片说明", summary: "项", unknownNote: "这道菜暂时还不在 DishKAI 初始数据库中。"
   },
   nl: {
-    uploadProcessingNotice: "DishKAI stuurt menutekst en foto’s via MapKAI naar OpenAI voor herkenning. Vermijd persoonsgegevens.",
+    uploadProcessingNotice: "DishKAI gebruikt OpenAI via MapKAI om het menu te lezen en uitleg en illustraties van onbekende gerechten te maken. Vermijd persoonsgegevens.",
     dataNoticeLink: "AI en gegevensverwerking",
     contributeUnknownDishes: "Optioneel: deel suggesties voor onbekende gerechtnamen om DishKAI te verbeteren (maximaal 90 dagen bewaard). Hiervoor wordt geen foto of volledig menu opgeslagen.",
     compositionEstimateNote: "Geschatte samenstelling. Werkelijke ingrediënten en verhoudingen verschillen per restaurant.",
@@ -165,7 +165,7 @@ const translations = {
     footerVisitTotalLabel: "Totaal bezoeken",
     footerUsageTotalLabel: "Gebruik",
     legalEyebrow: "Belangrijke disclaimer",
-    dietary: "Dieetwensen", scanAgain: "Scan opnieuw voor een AI-schatting in deze taal of kies de vorige taal voor de oorspronkelijke schatting.",
+    dietary: "Dieetwensen",
     legalTitle: "Gebruik dit alleen als menugids.",
     legalPrivate: "DishKAI is een hulpmiddel met AI-toepassingen voor menu-inzicht. Het is geen professionele, medische, voedingskundige, allergie-, juridische of restaurantadviesdienst.",
     legalAccuracy: "AI kan het menu verkeerd lezen of vertalen. Afbeeldingen zijn illustratief. Smaak, textuur, ingrediënten en verhoudingen kunnen per restaurant verschillen.",
@@ -173,7 +173,7 @@ const translations = {
     legalPrivacy: "Upload alleen het menu. Vermijd gezichten, betaalgegevens, adressen, telefoonnummers, privégesprekken en andere persoonlijke of gevoelige informatie. Zie de gegevensinformatie voor AI-verwerking en optionele bijdragen.",
     legalResponsibility: "Je kiest zelf wat je uploadt en bestelt. Deze beperkingen sluiten geen rechten of verantwoordelijkheden uit die volgens toepasselijk recht niet mogen worden uitgesloten.",
     visitCountLabel: "Lokale bezoeken",
-    matched: "gekoppeld", universal: "algemeen", unmatched: "nog niet in database", aiEstimated: "AI-schatting", tapForDetails: "Tik voor details", tapForUniversal: "Algemene bestelrichtlijn", tapForEstimate: "Tik voor notitie", aiGenerated: "AI-schatting. Nog niet geverifieerd in de DishKAI-database.", universalGuidance: "Algemene richtlijn, geen geverifieerd vast gerecht.", aiImageLabel: "AI-gegenereerde visuele referentie. Het echte gerecht kan per restaurant verschillen.", aiInteractionDisclosure: "AI kan gerechten verkeerd lezen. Controleer het menu en vraag het personeel naar ingrediënten en allergenen.", safetyNote: "Ingrediënten en allergenen zijn niet door het restaurant bevestigd. Vraag het personeel naar de werkelijke ingrediënten, vervangingen en kruiscontact.", potentialAllergens: "Mogelijke allergenen en aandachtspunten", aiGeneratedLabel: "AI-gegenereerd", aiAssistedLabel: "AI-ondersteund", preparedContentLabel: "DishKAI-kennisbank", localRuleBasedLabel: "Regelgebaseerde richtlijn", aiGeneratedImageLabel: "AI-gegenereerde afbeelding", aiTransparencyBack: "Terug naar DishKAI", aiTransparencyEyebrow: "AI-transparantie", aiTransparencyTitle: "AI-transparantie", aiTransparencySubtitle: "Hoe AI wordt gebruikt binnen DishKAI.", aiTransparencyIntro: "DishKAI gebruikt AI om menufoto's te lezen, gerechtnamen te herkennen en te normaliseren en ze aan een opgeslagen kennisbank te koppelen. Optionele AI-schattingen kunnen niet-opgenomen gerechten beschrijven.", aiTransparencyContentMix: "Menuherkenning en gerechtkennis zijn aparte stappen. Opgeslagen kennis kan met AI zijn opgesteld en door het project zijn gecontroleerd; het is algemene gerechtinformatie, geen bevestiging van het restaurantrecept. Live AI-schattingen zijn tijdelijk en niet geverifieerd.", aiTransparencyLimitations: "AI kan een menu verkeerd lezen, verkeerd vertalen, een onjuist gerecht koppelen of ingrediënten en allergenen missen. Samenstellingspercentages zijn schattingen; recepten en risico's op kruiscontact verschillen per restaurant.", aiTransparencyPurpose: "DishKAI helpt je onbekende menunamen begrijpen voordat je bestelt. Het geeft geen recepten en certificeert niet of voedsel veilig voor je is.", aiTransparencyCheckIntro: "Bevestig vóór het bestellen bij het restaurant:", aiCheckIngredients: "werkelijke ingrediënten", aiCheckAllergens: "allergenen en kruiscontact", aiCheckDietary: "dieet- en religieuze beperkingen", aiCheckSubstitutions: "vervangingen en restaurantvariaties", aiCheckSafety: "rauwe ingrediënten, alcohol en vragen over voedselveiligheid", aiTransparencyIndependent: "DishKAI is een persoonlijk beheerd hulpmiddel voor menu-inzicht en ontwikkeling van AI-toepassingen. Vragen of feedback: hello@dishkai.com.", aiTransparencyBoundary: "DishKAI is geen medische, voedingskundige, allergie- of professionele voedselveiligheidsadviesdienst. Bekendheids- en bestellabels betekenen niet dat een gerecht veilig is bij allergieën.", aiTransparencyLabelsIntro: "Labels onderscheiden hoe het menu is gelezen, waar gerechtkennis vandaan komt en of een afbeelding is gegenereerd. Een databasekoppeling garandeert de restaurantingrediënten niet.", aiTransparencyLabelsTitle: "Transparantielabels", aiLabelGenerated: "AI-gegenereerd", aiLabelGeneratedDescription: "Een live AI-schatting of een door AI gemaakte afbeelding. Live gerechtinschattingen zijn niet geverifieerd; gegenereerde afbeeldingen zijn illustraties, geen restaurantfoto's.", aiLabelAssisted: "AI-ondersteund", aiLabelAssistedDescription: "AI hielp het menu lezen, herkennen, vertalen of ordenen. De gerechtbeschrijving kan afzonderlijk uit opgeslagen kennis komen.", aiLabelPrepared: "DishKAI-kennisbank", aiLabelPreparedDescription: "Algemene gerechtinformatie die vooraf is opgeslagen. Het is geen live AI-output of restaurantbevestiging; AI en projectcontroles kunnen eraan hebben bijgedragen.", aiLabelLocal: "Regelgebaseerde richtlijn", aiLabelLocalDescription: "Een resultaat samengesteld uit opgeslagen gerechtgegevens of vaste koppelregels.", original: "Origineel", familiar: "Vertrouwd", verdict: "Besteladvies", description: "Wat het is", preparation: "Hoe het meestal wordt bereid", composition: "Geschatte samenstelling", taste: "Basissmaak", flavor: "Kenmerkende smaak", texture: "Textuur", watchOut: "Let op", variations: "Veelvoorkomende variaties", disclaimer: "Visuele noot", summary: "items", unknownNote: "Dit gerecht staat nog niet in de startdatabase."
+    matched: "gekoppeld", universal: "algemeen", unmatched: "nog niet in database", aiEstimated: "AI-schatting", tapForDetails: "Tik voor details", tapForUniversal: "Algemene bestelrichtlijn", tapForEstimate: "Tik voor notitie", aiGenerated: "AI-schatting. Nog niet geverifieerd in de DishKAI-database.", universalGuidance: "Algemene richtlijn, geen geverifieerd vast gerecht.", aiImageLabel: "AI-gegenereerde visuele referentie. Het echte gerecht kan per restaurant verschillen.", aiInteractionDisclosure: "AI kan gerechten verkeerd lezen. Controleer het menu en vraag het personeel naar ingrediënten en allergenen.", safetyNote: "Ingrediënten en allergenen zijn niet door het restaurant bevestigd. Vraag het personeel naar de werkelijke ingrediënten, vervangingen en kruiscontact.", potentialAllergens: "Mogelijke allergenen en aandachtspunten", aiGeneratedLabel: "AI-gegenereerd", aiAssistedLabel: "AI-ondersteund", preparedContentLabel: "DishKAI-kennisbank", localRuleBasedLabel: "Regelgebaseerde richtlijn", aiGeneratedImageLabel: "AI-gegenereerde afbeelding", aiTransparencyBack: "Terug naar DishKAI", aiTransparencyEyebrow: "AI-transparantie", aiTransparencyTitle: "AI-transparantie", aiTransparencySubtitle: "Hoe AI wordt gebruikt binnen DishKAI.", aiTransparencyIntro: "DishKAI gebruikt AI om menufoto's te lezen, gerechtnamen te herkennen en te normaliseren en ze aan een opgeslagen kennisbank te koppelen. Voor onbekende gerechten maakt AI tijdelijke uitleg in drie talen en illustraties.", aiTransparencyContentMix: "Menuherkenning en gerechtkennis zijn aparte stappen. Opgeslagen kennis kan met AI zijn opgesteld en door het project zijn gecontroleerd; het is algemene gerechtinformatie, geen bevestiging van het restaurantrecept. Live AI-schattingen zijn tijdelijk en niet geverifieerd.", aiTransparencyLimitations: "AI kan een menu verkeerd lezen, verkeerd vertalen, een onjuist gerecht koppelen of ingrediënten en allergenen missen. Samenstellingspercentages zijn schattingen; recepten en risico's op kruiscontact verschillen per restaurant.", aiTransparencyPurpose: "DishKAI helpt je onbekende menunamen begrijpen voordat je bestelt. Het geeft geen recepten en certificeert niet of voedsel veilig voor je is.", aiTransparencyCheckIntro: "Bevestig vóór het bestellen bij het restaurant:", aiCheckIngredients: "werkelijke ingrediënten", aiCheckAllergens: "allergenen en kruiscontact", aiCheckDietary: "dieet- en religieuze beperkingen", aiCheckSubstitutions: "vervangingen en restaurantvariaties", aiCheckSafety: "rauwe ingrediënten, alcohol en vragen over voedselveiligheid", aiTransparencyIndependent: "DishKAI is een persoonlijk beheerd hulpmiddel voor menu-inzicht en ontwikkeling van AI-toepassingen. Vragen of feedback: hello@dishkai.com.", aiTransparencyBoundary: "DishKAI is geen medische, voedingskundige, allergie- of professionele voedselveiligheidsadviesdienst. Bekendheids- en bestellabels betekenen niet dat een gerecht veilig is bij allergieën.", aiTransparencyLabelsIntro: "Labels onderscheiden hoe het menu is gelezen, waar gerechtkennis vandaan komt en of een afbeelding is gegenereerd. Een databasekoppeling garandeert de restaurantingrediënten niet.", aiTransparencyLabelsTitle: "Transparantielabels", aiLabelGenerated: "AI-gegenereerd", aiLabelGeneratedDescription: "Een live AI-schatting of een door AI gemaakte afbeelding. Live gerechtinschattingen zijn niet geverifieerd; gegenereerde afbeeldingen zijn illustraties, geen restaurantfoto's.", aiLabelAssisted: "AI-ondersteund", aiLabelAssistedDescription: "AI hielp het menu lezen, herkennen, vertalen of ordenen. De gerechtbeschrijving kan afzonderlijk uit opgeslagen kennis komen.", aiLabelPrepared: "DishKAI-kennisbank", aiLabelPreparedDescription: "Algemene gerechtinformatie die vooraf is opgeslagen. Het is geen live AI-output of restaurantbevestiging; AI en projectcontroles kunnen eraan hebben bijgedragen.", aiLabelLocal: "Regelgebaseerde richtlijn", aiLabelLocalDescription: "Een resultaat samengesteld uit opgeslagen gerechtgegevens of vaste koppelregels.", original: "Origineel", familiar: "Vertrouwd", verdict: "Besteladvies", description: "Wat het is", preparation: "Hoe het meestal wordt bereid", composition: "Geschatte samenstelling", taste: "Basissmaak", flavor: "Kenmerkende smaak", texture: "Textuur", watchOut: "Let op", variations: "Veelvoorkomende variaties", disclaimer: "Visuele noot", summary: "items", unknownNote: "Dit gerecht staat nog niet in de startdatabase."
   }
 };
 
@@ -187,6 +187,95 @@ function savePreference(key, value) {
 const storedUiLang = readPreference("dishkai-ui-lang");
 let uiLang = ["en", "zh", "nl"].includes(storedUiLang) ? storedUiLang : "zh";
 let latestResult = null;
+// The current scan owns its jobs. Switching languages only rerenders it.
+let pendingDishes;
+const dishMessages = {
+  zh: { writing: '正在生成三语菜品介绍…', drawing: '正在生成菜品示意图…', noImage: '示意图暂不可用，仍可查看介绍。', unclear: '菜名信息不足，请向店员确认。', unavailable: '暂时无法生成介绍，请向店员确认。', limited: '本次生成额度已用完，已保留现有结果。' },
+  en: { writing: 'Preparing details in three languages…', drawing: 'Creating a dish illustration…', noImage: 'Illustration unavailable. Details are still available.', unclear: 'This name is unclear. Please ask the staff.', unavailable: 'Details unavailable. Please check with staff.', limited: 'Generation limit reached. Existing results are still available.' },
+  nl: { writing: 'Gerechtbeschrijving in drie talen wordt gemaakt…', drawing: 'Illustratie wordt gemaakt…', noImage: 'Illustratie niet beschikbaar. De uitleg blijft zichtbaar.', unclear: 'De naam is onduidelijk. Vraag het personeel om uitleg.', unavailable: 'Uitleg niet beschikbaar. Vraag het personeel om advies.', limited: 'Generatielimiet bereikt. Eerdere resultaten blijven zichtbaar.' },
+};
+
+function generateMissing(result, endpoint, refresh) {
+  pendingDishes?.abort();
+  const controller = new AbortController();
+  pendingDishes = controller;
+  const groups = new Map();
+  for (const item of result.items) {
+    if (!item.generationTicket || item.matchStatus !== 'unmatched') continue;
+    const id = item.generationTicket.signature;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(item);
+    item.generation = 'writing';
+  }
+  const queue = [...groups.values()];
+  const stopped = () => controller.signal.aborted;
+  async function request(ticket) {
+    const abort = new AbortController();
+    const cancel = () => abort.abort();
+    controller.signal.addEventListener('abort', cancel, { once: true });
+    const timer = setTimeout(cancel, 115000);
+    try {
+      const response = await fetch(endpoint, { method: 'POST', signal: abort.signal,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ticket) });
+      if (!response.ok) return { status: response.status };
+      return await response.json();
+    } catch { return {}; }
+    finally { clearTimeout(timer); controller.signal.removeEventListener('abort', cancel); }
+  }
+  const update = (group, state) => {
+    if (stopped()) return;
+    for (const item of group) item.generation = state;
+    refresh();
+  };
+  let images = Promise.resolve();
+  let imageLimit = false;
+  async function illustrate(group, ticket) {
+    if (stopped()) return;
+    const response = imageLimit ? {} : await request(ticket);
+    if (stopped()) return;
+    if (response.status === 429) imageLimit = true;
+    const image = response.image;
+    if (!response.ok || typeof image !== 'string' || image.length > 2800000 ||
+        !/^UklGR[A-Za-z0-9+/]+={0,2}$/.test(image)) return update(group, 'noImage');
+    const src = 'data:image/webp;base64,' + image;
+    for (const item of group) {
+      // Attach once to the item, outside the localized payload.
+      item.generatedImage = src;
+    }
+    update(group, '');
+  }
+  async function writer() {
+    while (queue.length && !stopped()) {
+      const group = queue.shift();
+      const response = await request(group[0].generationTicket);
+      if (stopped()) return;
+      if (!response.ok || !['en','zh','nl'].every(l => response.cards?.[l]?.metadataSource === 'ai-fallback')) {
+        if (response.status === 429) {
+          update(group.concat(...queue.splice(0)), 'limited');
+          return;
+        }
+        update(group, response.status === 422 ? 'unclear' : 'unavailable');
+        continue;
+      }
+      for (const item of group) {
+        item.matchStatus = 'ai-generated';
+        item.card = response.cards[result.targetLanguage];
+        item.translations = response.cards;
+      }
+      update(group, 'drawing');
+      images = images.then(() => illustrate(group, response.imageTicket));
+    }
+  }
+  return Promise.all([writer(), writer()]).then(() => images);
+}
+
+function localizedDish(item, lang, original) {
+  const card = lang === original ? item.card : item.translations?.[lang] || item.card;
+  if (!item.generatedImage) return { ...item, card };
+  return { ...item, card: { ...card, imagePath: item.generatedImage, thumbPath: item.generatedImage, imageOrigin: 'ai-generated' } };
+}
+
+
 let expandedOrderIndex = null;
 let menuAnalysisPending = false;
 
@@ -441,6 +530,12 @@ function setMenuAnalysisPending(pending) {
 
 function showMenu(result) {
   latestResult = result;
+  generateMissing(result, "/api/generate-dish", () => {
+    const focused = document.activeElement?.dataset?.openCard;
+    renderAnalysis(result, true);
+    if (focused) Array.from(document.querySelectorAll("[data-open-card]")).find(
+      button => button.dataset.openCard === focused)?.focus({ preventScroll: true });
+  });
   incrementUsageCount();
   renderAnalysis(result);
   setStatus(`${result.items.length} ${t("summary")}.`);
@@ -459,6 +554,7 @@ async function submitMenu(analyze) {
   if (menuAnalysisPending) return;
   setMenuAnalysisPending(true);
   try {
+    pendingDishes?.abort();
     latestResult = null;
     $("#visual-menu").hidden = true;
     await analyze();
@@ -472,12 +568,7 @@ async function submitMenu(analyze) {
 function renderAnalysis(result, keepOpen = false) {
   if (!keepOpen) expandedOrderIndex = null;
   renderSummary(result);
-  const items = (result.items || []).map((item) => {
-    if (!result.targetLanguage || uiLang === result.targetLanguage) return item;
-    const translated = item.translations?.[uiLang];
-    if (translated) return { ...item, card: { ...item.card, ...translated } };
-    return { ...item, card: { ...item.card, familiarName: "", orderVerdict: t("scanAgain") }, needsScan: true };
-  });
+  const items = (result.items || []).map(item => localizedDish(item, uiLang, result.targetLanguage));
   renderVisualMenu(items);
   $("#visual-menu").hidden = false;
 }
@@ -550,7 +641,7 @@ function renderVisualMenu(items) {
     const tags = (card.iconTags || []).slice(0, 5).map((tag) => `<span class="icon-tag" title="${escapeHtml(tag.label)}">${tag.icon ? `${tag.icon} ` : ""}${escapeHtml(tag.label)}</span>`).join("");
     const detailId = `dish-detail-${String(item.orderIndex).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
     const isExpanded = String(item.orderIndex) === String(expandedOrderIndex);
-    const statusLabel = item.matchStatus === "matched"
+    const statusLabel = item.generation ? dishMessages[uiLang][item.generation] : item.matchStatus === "matched"
       ? t("tapForDetails")
       : item.matchStatus === "universal"
         ? t("tapForUniversal")
@@ -585,7 +676,8 @@ function renderVisualMenu(items) {
 }
 
 function renderKnowledgeCardMarkup(item) {
-  if (item.needsScan) return `<p class="notice">${escapeHtml(t("scanAgain"))}</p>`;
+  const progress = item.generation ? `<p class="notice">${escapeHtml(dishMessages[uiLang][item.generation])}</p>` : "";
+  if (progress && item.matchStatus === "unmatched") return progress;
   const card = item.card || {};
   const imagePath = safeImagePath(card.imagePath);
   const composition = (card.composition || []).map((part) => `
@@ -608,6 +700,7 @@ function renderKnowledgeCardMarkup(item) {
       ${provenance}
       ${renderSafetyNote()}
       ${imagePath ? `<p class="notice">${escapeHtml(isAiGeneratedImage(card, imagePath) ? t("aiImageLabel") : card.visualDisclaimer || "")}</p>` : ""}
+      ${progress}
       ${unverified}
       ${universalNotice}
       ${card.cuisineRole?.note ? `<p>${escapeHtml(card.cuisineRole.note)}</p>` : ""}
@@ -663,6 +756,7 @@ function escapeAttribute(value) {
 function safeImagePath(value) {
   const path = String(value || "").trim();
   if (!path) return "";
+  if (path.startsWith("data:image/webp;base64,UklGR")) return path;
   if (path.startsWith("/assets/dishes/")) return path;
   if (path.startsWith("assets/dishes/")) return `/${path}`;
   return "";

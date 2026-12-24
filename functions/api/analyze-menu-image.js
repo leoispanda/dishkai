@@ -17,6 +17,7 @@ export async function onRequestPost(context) {
     const result = await analyzeMenuImage({
       image,
       sourceLanguage: "auto",
+      progressive: true,
       targetLanguage: ["zh", "en", "nl"].includes(formData?.get("targetLanguage")) ? formData.get("targetLanguage") : "en",
       env,
     });

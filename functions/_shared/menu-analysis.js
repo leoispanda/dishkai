@@ -1,3 +1,5 @@
+import { issueTicket } from "./dish-ticket.js";
+import { containsObviousPersonalData } from "./unmatched-dishes.js";
 import { menuTerm, dutchVerdicts } from "./menu-terms.js";
 import { metadata } from "../../data/internal/index.js";
 import { universalMenuItems } from "./universal-menu-items.js";
@@ -1059,7 +1061,7 @@ async function buildAiFallbackCards(unmatchedItems, targetLanguage, env) {
   }
 }
 
-export async function analyzeMenuText({ menuText, sourceLanguage = "auto", targetLanguage = "en", env }) {
+export async function analyzeMenuText({ menuText, sourceLanguage = "auto", targetLanguage = "en", progressive = false, env }) {
   const cleanMenuText = String(menuText || "").trim().slice(0, MAX_MENU_TEXT_LENGTH);
   if (!cleanMenuText) {
     return {
@@ -1077,6 +1079,7 @@ export async function analyzeMenuText({ menuText, sourceLanguage = "auto", targe
     sourceLanguage,
     targetLanguage,
     extraction,
+    progressive,
     env,
   });
 }
@@ -1095,7 +1098,7 @@ function localizedCards(language, build) {
   return { card, translations };
 }
 
-async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, env }) {
+async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, progressive, env }) {
   const matchedItems = extraction.items.map((item) => {
     const match = findBestAliasMatch(item);
     const dish = match.alias ? dishById.get(match.alias.dishId) : null;
@@ -1137,7 +1140,20 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, e
     };
   });
   // A refusal or other extraction failure must not trigger a second AI phase.
-  const aiFallback = extraction.extractionSource === "local-fallback" ? { cards: new Map(), source: "none" } : await buildAiFallbackCards(
+  const bridge = String(env?.DISHKAI_MENU_BRIDGE_SECRET || "").trim();
+  const generate = progressive && /^[!-~]{32,256}$/.test(bridge);
+  if (generate && extraction.extractionSource.startsWith("openai")) {
+    const tickets = new Map();
+    for (const item of matchedItems) {
+      if (item.matchStatus !== "unmatched" || item.card.metadataSource !== "unmatched") continue;
+      const name = jsonSafeText(item.cleanName || item.originalName, 160);
+      if (!name || containsObviousPersonalData(name) || containsObviousPersonalData(item.originalName)) continue;
+      const id = name.normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+      if (!tickets.has(id)) tickets.set(id, issueTicket(bridge, "card", name));
+      item.generationTicket = await tickets.get(id);
+    }
+  }
+  const aiFallback = generate || extraction.extractionSource === "local-fallback" ? { cards: new Map(), source: "none" } : await buildAiFallbackCards(
     matchedItems.filter((item) => item.matchStatus === "unmatched"),
     targetLanguage,
     env,
@@ -1181,7 +1197,7 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, e
   };
 }
 
-export async function analyzeMenuImage({ image, sourceLanguage = "auto", targetLanguage = "en", env } = {}) {
+export async function analyzeMenuImage({ image, sourceLanguage = "auto", targetLanguage = "en", progressive = false, env } = {}) {
   const started = Date.now();
   try {
     const extraction = await extractItemsFromImage(image, sourceLanguage, targetLanguage, env);
@@ -1223,6 +1239,7 @@ export async function analyzeMenuImage({ image, sourceLanguage = "auto", targetL
       sourceLanguage,
       targetLanguage,
       extraction,
+      progressive,
       env,
     });
   } catch (error) {

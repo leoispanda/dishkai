@@ -7,7 +7,7 @@
   <meta name="description" content="DishKAI helps people understand unfamiliar menu names before ordering.">
   <title>DishKAI | Know the dish before you order</title>
   <link rel="icon" href="/assets/brand/dishkai-cloche-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=0.2.50">
+  <link rel="stylesheet" href="/styles.css?v=0.2.51">
 </head>
 <body>
   <header class="topbar compact">
@@ -57,7 +57,7 @@
         </div>
 
         <div class="ai-interaction-note" role="note">
-          <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI sends menu text and photos through MapKAI to OpenAI for recognition. Avoid personal information.</p>
+          <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI uses OpenAI via MapKAI to read menus and create guides and illustrations for unlisted dishes. Avoid personal information.</p>
           <p data-i18n="aiInteractionDisclosure">AI can misread dishes. Check the original menu and confirm ingredients and allergens with the restaurant.</p>
           <div class="scan-links">
             <details class="scan-disclaimer">
@@ -119,7 +119,7 @@
           <p class="subtitle" data-i18n="aiTransparencySubtitle">How AI is used across DishKAI.</p>
         </div>
         <div class="ai-transparency-copy">
-          <p data-i18n="aiTransparencyIntro">DishKAI uses AI to read menu photos, extract and normalise dish names, and help match them to a stored knowledge base. Optional AI estimates may describe dishes that are not in the database.</p>
+          <p data-i18n="aiTransparencyIntro">DishKAI uses AI to read menu photos, extract and normalise dish names, and help match them to a stored knowledge base. For unlisted dishes, AI creates temporary guides in three languages and illustrative images.</p>
           <p data-i18n="aiTransparencyContentMix">Menu reading and dish knowledge are separate. Stored knowledge may include AI-assisted drafting and project checks; it is general dish information, not confirmation of a restaurant's recipe. Live AI estimates are temporary and unverified.</p>
           <p data-i18n="aiTransparencyLimitations">AI can misread a menu, translate incorrectly, match the wrong dish, or miss ingredients and allergens. Composition percentages are estimates; recipes and cross-contact risks vary by restaurant.</p>
           <p data-i18n="aiTransparencyPurpose">DishKAI helps you understand unfamiliar menu names before ordering. It does not provide recipes or certify whether food is safe for you.</p>
@@ -198,6 +198,6 @@
     </div>
   </footer>
 
-  <script src="/script.js?v=0.2.50"></script>
+  <script src="/script.js?v=0.2.51"></script>
 </body>
 </html>

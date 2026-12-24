@@ -5,7 +5,7 @@ const MENU_ASSETS = new Set([
   "/", "/index.html", "/script.js", "/styles.css", "/ai-transparency", "/ai-transparency/",
   "/assets/brand/dishkai-cloche-logo.svg",
 ]);
-const MENU_ENDPOINTS = new Set(["/api/analyze-menu-text", "/api/analyze-menu-image", "/api/analyze-menu"]);
+const MENU_ENDPOINTS = new Set(["/api/analyze-menu-text", "/api/analyze-menu-image", "/api/analyze-menu", "/api/generate-dish"]);
 const DISH_IMAGE = /^\/assets\/dishes\/(?:(?:main|thumb)\/[0-9]{6}-[a-z0-9_-]+|fallback\/chef-special-pasta(?:-thumb)?)\.webp$/i;
 const PUBLIC_AUTH_METHODS = new Map([
   ["/api/private-login", new Set(["POST"])],

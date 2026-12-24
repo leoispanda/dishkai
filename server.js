@@ -1,3 +1,4 @@
+import { onRequest as generateDish } from "./functions/api/generate-dish.js";
 import { createServer } from "node:http";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
@@ -103,6 +104,12 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/generate-dish") {
+      const body = await readJson(request, 8192);
+      const req = new Request(url, { method: "POST", headers: request.headers, body: JSON.stringify(body) });
+      return sendWebJson(response, await generateDish({ request: req, env: localEnv() }));
+    }
+
     if (request.method === "POST" && url.pathname === "/api/analyze-menu-text") {
       const webRequest = toWebRequest(request, url);
       const crossOrigin = requireSameOrigin(webRequest, localJson);
@@ -116,6 +123,7 @@ const server = createServer(async (request, response) => {
         menuText: body.menuText,
         sourceLanguage: body.sourceLanguage || "auto",
         targetLanguage: body.targetLanguage || "en",
+        progressive: true,
         env: localEnv(),
       });
       if (result.ok && body.contributeUnknownDishes === true) await recordUnmatchedDishes({ result, env: localEnv(), sourceType: "text" });
@@ -136,6 +144,7 @@ const server = createServer(async (request, response) => {
         menuText: body.menuText || body.text || "",
         sourceLanguage: "auto",
         targetLanguage: body.targetLanguage || "en",
+        progressive: true,
         env: localEnv(),
       });
       if (result.ok && body.contributeUnknownDishes === true) await recordUnmatchedDishes({ result, env: localEnv(), sourceType: "text" });
@@ -156,6 +165,7 @@ const server = createServer(async (request, response) => {
         image: formData.get("image"),
         sourceLanguage: formData.get("sourceLanguage") || "auto",
         targetLanguage: formData.get("targetLanguage") || "en",
+        progressive: true,
         env: localEnv(),
       });
       if (result.ok && formData.get("contributeUnknownDishes") === "true") await recordUnmatchedDishes({ result, env: localEnv(), sourceType: "image" });

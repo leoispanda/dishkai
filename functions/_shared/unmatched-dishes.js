@@ -219,7 +219,7 @@ function cleanDishName(value) {
     .replace(/\s+/g, " "), 160);
 }
 
-function containsObviousPersonalData(value) {
+export function containsObviousPersonalData(value) {
   const text = String(value || "").normalize("NFKC");
   if (!text) return false;
   if (/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i.test(text)) return true;

@@ -352,3 +352,7 @@ Codex must still ask before destructive operations, editing secrets, changing Cl
 - Both public readers use the same server-side English, Chinese and Dutch glossary for textures, tastes, flavors, dietary notes and category labels. Keep the glossary in functions/_shared and run node scripts/check-menu-languages.mjs when adding metadata.
 - Local changes of language use alternate text for the matched cards only. Temporary estimates stay in their requested language and require a new scan for another language. No automatic re-upload.
 - The scanner now includes the expandable disclaimer beside the processing notice. Keep the opt-in separate and unchecked.
+
+## 2026-12-24 · v0.2.51
+- Public text and image analyses issue short-lived single-purpose tickets for unrecognized names after successful extraction. The browser requests one trilingual guide and one illustration per distinct dish via MapKAI. No rescan on language changes. No persistent generated card or image storage and no verified metadata codes for estimates.
+- Keep functions/_shared/dish-ticket.js identical on both services. The existing bridge secret signs tickets, and MapKAI checks expiry, replay, D1 budgets and the AI response. No key in the browser. Provider refusals, vague names and missing illustrations must not block other dishes.
