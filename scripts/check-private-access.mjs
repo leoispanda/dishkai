@@ -116,6 +116,22 @@ check("only menu assets, rendered WebPs and scan endpoints are public", async ()
   }
 });
 
+check("transparency uses the public shell without redirecting the browser", async () => {
+  for (const path of ["/ai-transparency", "/ai-transparency/"]) {
+    const response = await middleware({
+      request: request(path),
+      env: { ASSETS: { fetch: async url => {
+        assert.equal(url.href, "https://dishkai.test/");
+        return new Response("menu shell");
+      } } },
+      next: () => assert.fail("Do not forward to the old redirect"),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Location"), null);
+    assert.equal(await response.text(), "menu shell");
+  }
+});
+
 check("unauthenticated APIs and preflight requests return JSON without forwarding", async () => {
   for (const method of ["GET", "POST", "OPTIONS", "HEAD"]) {
     let forwarded = false;
