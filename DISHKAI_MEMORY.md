@@ -347,3 +347,8 @@ Codex must still ask before destructive operations, editing secrets, changing Cl
 - 2026-12-24 — v0.2.49 opens the scanner to anonymous visitors by owner request. /login redirects to /. Photo auto-submit and a visible text form lead straight to ordered visual dishes. Keep visible AI disclosures and safety guidance, opt-in contributions, protected administration and the authenticated MapKAI bridge. Historical private-use assumptions no longer apply to this public scanner.
 
 - Anonymous production menu checks passed on both sites for synthetic three-item photos and text, including WebP thumbnails and full images. The former Pages /index.html rewrite redirected /ai-transparency to /. Serve the shell internally for both variants of the information URL.
+
+## 2026-12-24 · v0.2.50
+- Both public readers use the same server-side English, Chinese and Dutch glossary for textures, tastes, flavors, dietary notes and category labels. Keep the glossary in functions/_shared and run node scripts/check-menu-languages.mjs when adding metadata.
+- Local changes of language use alternate text for the matched cards only. Temporary estimates stay in their requested language and require a new scan for another language. No automatic re-upload.
+- The scanner now includes the expandable disclaimer beside the processing notice. Keep the opt-in separate and unchecked.

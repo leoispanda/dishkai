@@ -7,7 +7,7 @@
   <meta name="description" content="DishKAI helps people understand unfamiliar menu names before ordering.">
   <title>DishKAI | Know the dish before you order</title>
   <link rel="icon" href="/assets/brand/dishkai-cloche-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=0.2.49">
+  <link rel="stylesheet" href="/styles.css?v=0.2.50">
 </head>
 <body>
   <header class="topbar compact">
@@ -60,6 +60,19 @@
           <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI sends menu text and photos through MapKAI to OpenAI for recognition. Avoid personal information.</p>
           <p data-i18n="aiInteractionDisclosure">AI can misread dishes. Check the original menu and confirm ingredients and allergens with the restaurant.</p>
           <div class="scan-links">
+            <details class="scan-disclaimer">
+              <summary><span data-i18n="footerDisclaimerLabel">View disclaimer</span></summary>
+              <div class="scan-disclaimer-body">
+                <strong data-i18n="legalTitle">Use as a menu guide only.</strong>
+                <ul>
+                  <li data-i18n="legalPrivate">DishKAI is an AI tool for menu understanding. It is not a professional, medical, nutritional, allergy, legal, or restaurant advisory service.</li>
+                  <li data-i18n="legalAccuracy">AI may misread or mistranslate the menu. Images are illustrations. Taste, texture, proportions and ingredients can differ by restaurant.</li>
+                  <li data-i18n="legalAllergy">Ask the restaurant about allergens, cross-contact, substitutions, raw ingredients, alcohol and dietary restrictions before ordering.</li>
+                  <li data-i18n="legalPrivacy">Upload only the menu. Do not include faces, payment details, addresses, phone numbers, private conversations, or other personal or sensitive information. See the data notice for AI processing and optional contributions.</li>
+                  <li data-i18n="legalResponsibility">You choose what to upload and order. These limitations do not exclude rights or responsibilities that applicable law does not allow us to exclude.</li>
+                </ul>
+              </div>
+            </details>
             <a href="/ai-transparency#data" data-i18n="dataNoticeLink">AI and data details</a>
             <details>
               <summary data-i18n="contributionTitle">Optional contribution</summary>
@@ -75,7 +88,7 @@
 
     <section id="visual-menu" hidden class="section visual-menu-section">
       <div class="section-heading compact-heading">
-        <p class="eyebrow" data-i18n="menuListEyebrow">Menu list</p>
+
         <h2 data-i18n="menuListTitle">Tap a dish to understand it.</h2>
       </div>
       <div id="menuSummary" class="summary-strip" role="status" aria-live="polite"></div>
@@ -172,28 +185,11 @@
           <span class="footer-logo">DishKAI</span>
           <span id="footerVersion" class="footer-version">DishKAI</span>
         </div>
-        <div class="footer-summary">
-          <span class="footer-tagline" data-i18n="footerText">Know the dish with AI before you order.</span>
-          <span class="footer-ai-disclosure" data-i18n="footerAiDisclosure">AI menu reading and illustrative images · Check dishes and allergens with the restaurant</span>
-        </div>
       </div>
       <div class="footer-resources">
         <a class="footer-resource-link" href="mailto:hello@dishkai.com">hello@dishkai.com</a>
         <a class="footer-resource-link" href="/ai-transparency" data-i18n="footerAiTransparency">AI Transparency</a>
-        <a class="footer-resource-link" href="/ai-transparency#data" data-i18n="dataNoticeLink">AI and data details</a>
-        <details class="footer-disclaimer">
-          <summary><span data-i18n="footerDisclaimerLabel">View disclaimer</span></summary>
-          <div class="footer-disclaimer-body">
-            <strong data-i18n="legalTitle">Use DishKAI as an experimental menu reference only.</strong>
-            <ul>
-              <li data-i18n="legalPrivate">DishKAI is an AI tool for menu understanding. It is not a professional, medical, nutritional, allergy, legal, or restaurant advisory service.</li>
-              <li data-i18n="legalAccuracy">Dish names, ingredients, allergens, dietary flags, translations, images, AI estimates, and ordering advice may be incomplete, outdated, mistranslated, or wrong.</li>
-              <li data-i18n="legalAllergy">Do not rely on DishKAI for allergies, pregnancy, medical conditions, religious restrictions, food safety, alcohol, raw food, or other high-risk decisions. Ask the restaurant directly.</li>
-              <li data-i18n="legalPrivacy">Upload only the menu. Do not include faces, payment details, addresses, phone numbers, private conversations, or other personal or sensitive information. See the data notice for AI processing and optional contributions.</li>
-              <li data-i18n="legalResponsibility">You choose what to upload and order. These limitations do not exclude rights or responsibilities that applicable law does not allow us to exclude.</li>
-            </ul>
-          </div>
-        </details>
+
       </div>
     </div>
     <div class="footer-stats" aria-label="Usage statistics" hidden>
@@ -202,6 +198,6 @@
     </div>
   </footer>
 
-  <script src="/script.js?v=0.2.49"></script>
+  <script src="/script.js?v=0.2.50"></script>
 </body>
 </html>

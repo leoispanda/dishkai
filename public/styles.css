@@ -1692,3 +1692,12 @@ textarea::placeholder {
     font-size: 10px;
   }
 }
+
+.scan-disclaimer-body { line-height: 1.55; text-align: left; }
+.scan-disclaimer-body ul { margin: 6px 0; padding-left: 1.3em; }
+.scan-disclaimer-body li + li { margin-top: 5px; }
+.scan-language { width: 100%; }
+.text-fallback { margin-top: 0; }
+.text-fallback textarea { min-height: 82px; margin-top: 0; }
+#home .hero-copy { gap: 6px; }
+#textLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

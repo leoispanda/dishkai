@@ -1,4 +1,4 @@
-const APP_VERSION = "DishKAI v0.2.49";
+const APP_VERSION = "DishKAI v0.2.50";
 const VISIT_COUNT_KEY = "dishkai-local-visit-count";
 const USAGE_COUNT_KEY = "dishkai-local-usage-count";
 const MENU_IMAGE_MAX_EDGE = 1800;
@@ -55,10 +55,11 @@ const translations = {
     footerVisitTotalLabel: "Total views",
     footerUsageTotalLabel: "Uses",
     legalEyebrow: "Important disclaimer",
+    dietary: "Dietary notes", scanAgain: "Scan again for a new AI estimate in this language, or switch back to see the original.",
     legalTitle: "Use as a menu guide only.",
     legalPrivate: "DishKAI is an AI tool for menu understanding. It is not a professional, medical, nutritional, allergy, legal, or restaurant advisory service.",
-    legalAccuracy: "Dish names, ingredients, allergens, dietary flags, translations, images, AI estimates, and ordering advice may be incomplete, outdated, mistranslated, or wrong.",
-    legalAllergy: "Do not rely on DishKAI for allergies, pregnancy, medical conditions, religious restrictions, food safety, alcohol, raw food, or other high-risk decisions. Ask the restaurant directly.",
+    legalAccuracy: "AI may misread or mistranslate the menu. Images are illustrations. Taste, texture, proportions and ingredients can differ by restaurant.",
+    legalAllergy: "Ask the restaurant about allergens, cross-contact, substitutions, raw ingredients, alcohol and dietary restrictions before ordering.",
     legalPrivacy: "Upload only the menu. Do not include faces, payment details, addresses, phone numbers, private conversations, or other personal or sensitive information. See the data notice for AI processing and optional contributions.",
     legalResponsibility: "You choose what to upload and order. These limitations do not exclude rights or responsibilities that applicable law does not allow us to exclude.",
     visitCountLabel: "Local visits",
@@ -109,10 +110,11 @@ const translations = {
     footerVisitTotalLabel: "总浏览次数",
     footerUsageTotalLabel: "使用次数",
     legalEyebrow: "重要免责声明",
+    dietary: "饮食提示", scanAgain: "如需此语言的 AI 估算，请重新扫描。切回原语言可查看原估算。",
     legalTitle: "仅作为菜单参考工具使用。",
     legalPrivate: "DishKAI 是 AI 菜单助手，用于理解菜单，不是专业、医疗、营养、过敏、法律或餐厅顾问服务。",
-    legalAccuracy: "菜名、成分、过敏原、饮食标签、翻译、图片、AI 估算和点餐建议都可能不完整、过时、误译或错误。",
-    legalAllergy: "不要把 DishKAI 用于过敏、怀孕、疾病、宗教饮食限制、食品安全、酒精、生食或其他高风险决策。请直接向餐厅确认。",
+    legalAccuracy: "AI 可能识别或翻译错误。图片仅为示意，口味、口感、配料及比例以餐厅实际出品为准。",
+    legalAllergy: "点餐前请向餐厅确认过敏原、交叉接触风险、替换食材、生食、酒精及特殊饮食要求。",
     legalPrivacy: "只上传菜单，请勿包含人脸、支付信息、地址、电话号码、私人对话或其他个人、敏感信息。AI 处理与可选贡献见数据说明。",
     legalResponsibility: "请自行选择上传内容和所点菜品。以上限制不排除适用法律规定不能排除的权利或责任。",
     visitCountLabel: "本机访问次数",
@@ -163,10 +165,11 @@ const translations = {
     footerVisitTotalLabel: "Totaal bezoeken",
     footerUsageTotalLabel: "Gebruik",
     legalEyebrow: "Belangrijke disclaimer",
+    dietary: "Dieetwensen", scanAgain: "Scan opnieuw voor een AI-schatting in deze taal of kies de vorige taal voor de oorspronkelijke schatting.",
     legalTitle: "Gebruik dit alleen als menugids.",
     legalPrivate: "DishKAI is een hulpmiddel met AI-toepassingen voor menu-inzicht. Het is geen professionele, medische, voedingskundige, allergie-, juridische of restaurantadviesdienst.",
-    legalAccuracy: "Gerechtnamen, ingredienten, allergenen, dieetlabels, vertalingen, afbeeldingen, AI-schattingen en besteladvies kunnen onvolledig, verouderd, verkeerd vertaald of onjuist zijn.",
-    legalAllergy: "Vertrouw niet op DishKAI voor allergieen, zwangerschap, medische aandoeningen, religieuze dieetregels, voedselveiligheid, alcohol, rauw eten of andere risicovolle beslissingen. Vraag het restaurant rechtstreeks.",
+    legalAccuracy: "AI kan het menu verkeerd lezen of vertalen. Afbeeldingen zijn illustratief. Smaak, textuur, ingrediënten en verhoudingen kunnen per restaurant verschillen.",
+    legalAllergy: "Vraag het restaurant vóór het bestellen naar allergenen, kruiscontact, vervangingen, rauwe ingrediënten, alcohol en dieetwensen.",
     legalPrivacy: "Upload alleen het menu. Vermijd gezichten, betaalgegevens, adressen, telefoonnummers, privégesprekken en andere persoonlijke of gevoelige informatie. Zie de gegevensinformatie voor AI-verwerking en optionele bijdragen.",
     legalResponsibility: "Je kiest zelf wat je uploadt en bestelt. Deze beperkingen sluiten geen rechten of verantwoordelijkheden uit die volgens toepasselijk recht niet mogen worden uitgesloten.",
     visitCountLabel: "Lokale bezoeken",
@@ -213,7 +216,10 @@ function applyLanguage() {
   document.querySelectorAll("[data-ui-lang]").forEach((button) => button.classList.toggle("active", button.dataset.uiLang === uiLang));
   if ($("#targetLanguage")) $("#targetLanguage").value = uiLang;
   renderAppMeta();
-  if (latestResult) renderAnalysis(latestResult);
+  if (latestResult) {
+    renderAnalysis(latestResult, true);
+    setStatus(`${latestResult.items.length} ${t("summary")}.`);
+  } else if ($("#statusMessage") && !menuAnalysisPending) setStatus("");
   renderPageRoute();
 }
 
@@ -463,10 +469,16 @@ async function submitMenu(analyze) {
   }
 }
 
-function renderAnalysis(result) {
-  expandedOrderIndex = null;
+function renderAnalysis(result, keepOpen = false) {
+  if (!keepOpen) expandedOrderIndex = null;
   renderSummary(result);
-  renderVisualMenu(result.items || []);
+  const items = (result.items || []).map((item) => {
+    if (!result.targetLanguage || uiLang === result.targetLanguage) return item;
+    const translated = item.translations?.[uiLang];
+    if (translated) return { ...item, card: { ...item.card, ...translated } };
+    return { ...item, card: { ...item.card, familiarName: "", orderVerdict: t("scanAgain") }, needsScan: true };
+  });
+  renderVisualMenu(items);
   $("#visual-menu").hidden = false;
 }
 
@@ -519,7 +531,7 @@ function renderSummary(result) {
     <span>${matched} ${t("matched")}</span>
     ${universalSummary}
     ${aiSummary}
-    <span>${unmatched} ${t("unmatched")}</span>
+    ${unmatched ? `<span>${unmatched} ${t("unmatched")}</span>` : ""}
     <span class="menu-reading-source">${escapeHtml(template("menuReadBy", { provider: menuReadingProvider(result.extractionSource) }))}</span>
   `;
 }
@@ -552,7 +564,7 @@ function renderVisualMenu(items) {
           ${thumbMarkup}
           <div class="menu-card-copy">
             <h3>${escapeHtml(item.originalName)}</h3>
-            <p>${escapeHtml(card.familiarName || item.cleanName || item.originalName)}</p>
+            ${card.familiarName && card.familiarName !== item.originalName ? `<p>${escapeHtml(card.familiarName)}</p>` : ""}
             <div class="icon-row">${tags}</div>
             <small>${statusLabel}</small>
           </div>
@@ -573,6 +585,7 @@ function renderVisualMenu(items) {
 }
 
 function renderKnowledgeCardMarkup(item) {
+  if (item.needsScan) return `<p class="notice">${escapeHtml(t("scanAgain"))}</p>`;
   const card = item.card || {};
   const imagePath = safeImagePath(card.imagePath);
   const composition = (card.composition || []).map((part) => `
@@ -605,6 +618,7 @@ function renderKnowledgeCardMarkup(item) {
         <div><dt>${t("taste")}</dt><dd>${listText(card.basicTaste)}</dd></div>
         <div><dt>${t("flavor")}</dt><dd>${listText(card.distinctiveFlavorSources)}</dd></div>
         <div><dt>${t("texture")}</dt><dd>${listText(card.texture)}</dd></div>
+        ${card.dietaryNotes?.length ? `<div><dt>${t("dietary")}</dt><dd>${listText(card.dietaryNotes)}</dd></div>` : ""}
         ${variations ? `<div><dt>${t("variations")}</dt><dd>${variations}</dd></div>` : ""}
         <div><dt>${t("potentialAllergens")}</dt><dd>${Array.isArray(card.watchOuts) && card.watchOuts.length ? listText(card.watchOuts) : escapeHtml(t("allergensNotConfirmed"))}</dd></div>
         ${imagePath && card.visualDisclaimer ? `<div><dt>${t("disclaimer")}</dt><dd>${escapeHtml(card.visualDisclaimer)}</dd></div>` : ""}
@@ -629,7 +643,7 @@ function renderVariations(variations) {
 }
 
 function listText(value) {
-  return escapeHtml(Array.isArray(value) && value.length ? value.join(", ") : "—");
+  return escapeHtml(Array.isArray(value) && value.length ? value.join(uiLang === "zh" ? "、" : ", ") : "—");
 }
 
 function escapeHtml(value) {

@@ -1,3 +1,4 @@
+import { menuTerm, dutchVerdicts } from "./menu-terms.js";
 import { metadata } from "../../data/internal/index.js";
 import { universalMenuItems } from "./universal-menu-items.js";
 import { aiError, menuAiConfigured, MENU_MODEL, requestOpenAiJson } from "./openai-client.js";
@@ -599,7 +600,7 @@ function componentDisplay(component, targetLanguage) {
 
 function flavorSourceDisplay(id, targetLanguage) {
   const source = seasoningById.get(id) || ingredientById.get(id);
-  return localize(source?.names, targetLanguage) || id;
+  return localize(source?.names, targetLanguage) || menuTerm(id, targetLanguage);
 }
 
 const allergenRiskMap = {
@@ -655,7 +656,7 @@ function cookingMethodDisplay(id, targetLanguage) {
 
 function tagLabel(tagId, targetLanguage) {
   const tag = iconTags[tagId];
-  if (!tag) return { id: tagId, icon: "", label: tagId };
+  if (!tag) return { id: tagId, icon: "", label: menuTerm(tagId, targetLanguage) };
   return { id: tagId, icon: tag.icon, label: tag[targetLanguage] || tag.en };
 }
 
@@ -724,7 +725,7 @@ function buildCard(dish, originalName, targetLanguage) {
     familiarName: itemDisplayName(dish, targetLanguage),
     imagePath: dish.imagePath,
     thumbPath: dish.thumbPath,
-    orderVerdict: localize(dish.orderVerdict, targetLanguage),
+    orderVerdict: targetLanguage === "nl" && dutchVerdicts[dish.id] || localize(dish.orderVerdict, targetLanguage),
     cuisineName: localize(cuisine?.names, targetLanguage),
     cuisineRole: {
       level: dish.cuisineRole?.level || "",
@@ -739,11 +740,11 @@ function buildCard(dish, originalName, targetLanguage) {
       .slice()
       .sort((a, b) => (a.displayPriority || 0) - (b.displayPriority || 0))
       .map((component) => componentDisplay(component, targetLanguage)),
-    basicTaste: dish.tasteProfile?.basic || [],
+    basicTaste: (dish.tasteProfile?.basic || []).map((text) => menuTerm(text, targetLanguage)),
     distinctiveFlavorSources: (dish.distinctiveFlavorSources || []).map((id) => flavorSourceDisplay(id, targetLanguage)),
-    texture: dish.textureProfile || [],
+    texture: (dish.textureProfile || []).map((text) => menuTerm(text, targetLanguage)),
     watchOuts: riskFlags.map((id) => riskDisplay(id, targetLanguage)),
-    dietaryNotes: dish.dietaryFlags || [],
+    dietaryNotes: (dish.dietaryFlags || []).map((text) => menuTerm(text, targetLanguage)),
     commonVariations: localizedVariations(dish, targetLanguage),
     visualDisclaimer: localize(dish.visualDisclaimer, targetLanguage),
     aiImageLabel: verifiedVisualNote(targetLanguage),
@@ -951,7 +952,7 @@ These dishes were not found in DishKAI's verified metadata.
 Generate concise diner-facing estimates for ordering decisions.
 Do not write recipes, cooking steps, exact measurements, or claim verification.
 Preserve orderIndex exactly.
-Use ${targetLanguage} for user-facing text when possible.
+Write every display value in ${({ zh: "Simplified Chinese", nl: "Dutch", en: "English" })[targetLanguage] || "English"}, including every texture, taste, flavor, ingredient, cooking method, warning and disclaimer. Translate the example values too. Keep JSON keys unchanged.
 Use this exact shape:
 {
   "cards": [
@@ -1000,28 +1001,29 @@ function cleanAiFallbackCard(rawCard, item, targetLanguage) {
     zh: "AI 估算结果，尚未进入 DishKAI 已验证数据库。",
     nl: "AI-schatting. Nog niet geverifieerd in de DishKAI-database.",
   };
+  const display = (text) => menuTerm(text, targetLanguage);
   const composition = Array.isArray(rawCard?.composition) ? rawCard.composition : [];
   return {
     ...cardTransparency(targetLanguage, "ai-generated"),
     originalName: item.originalName,
     familiarName: jsonSafeText(rawCard?.familiarName || item.cleanName || item.originalName, 120),
-    cuisineName: jsonSafeText(rawCard?.cuisineName || "AI estimate", 80),
+    cuisineName: jsonSafeText(rawCard?.cuisineName || localize({ en: "AI estimate", zh: "AI 估算", nl: "AI-schatting" }, targetLanguage), 80),
     orderVerdict: jsonSafeText(rawCard?.orderVerdict || fallbackMessage[targetLanguage] || fallbackMessage.en, 260),
     shortDescription: jsonSafeText(rawCard?.shortDescription || fallbackMessage[targetLanguage] || fallbackMessage.en, 260),
     cooking: {
-      methods: shortArray(rawCard?.cooking?.methods, 4),
+      methods: shortArray(rawCard?.cooking?.methods, 4).map(display),
       profile: jsonSafeText(rawCard?.cooking?.profile || "", 220),
     },
     composition: composition.slice(0, 7).map((part, index) => ({
-      name: jsonSafeText(part?.name || part?.role || "ingredient", 80),
+      name: display(jsonSafeText(part?.name || localize({ en: "Ingredient", zh: "食材", nl: "Ingrediënt" }, targetLanguage), 80)),
       estimatedPercent: cleanPercent(part?.estimatedPercent, index === 0 ? 50 : 10),
       role: jsonSafeText(part?.role || "component", 40),
       optional: Boolean(part?.optional),
     })),
-    basicTaste: shortArray(rawCard?.basicTaste),
-    distinctiveFlavorSources: shortArray(rawCard?.distinctiveFlavorSources),
-    texture: shortArray(rawCard?.texture),
-    watchOuts: shortArray(rawCard?.watchOuts),
+    basicTaste: shortArray(rawCard?.basicTaste).map(display),
+    distinctiveFlavorSources: shortArray(rawCard?.distinctiveFlavorSources).map(display),
+    texture: shortArray(rawCard?.texture).map(display),
+    watchOuts: shortArray(rawCard?.watchOuts).map(display),
     visualDisclaimer: jsonSafeText(rawCard?.visualDisclaimer || fallbackMessage[targetLanguage] || fallbackMessage.en, 180),
     iconTags: [{ id: "ai-generated", icon: "AI", label: fallbackMessage[targetLanguage] || fallbackMessage.en }],
     metadataSource: "ai-fallback",
@@ -1079,6 +1081,20 @@ export async function analyzeMenuText({ menuText, sourceLanguage = "auto", targe
   });
 }
 
+// Only the matched cards travel to the browser. Alternate languages share
+// images, IDs, provenance and other invariant fields with the selected card.
+function localizedCards(language, build) {
+  const card = build(language);
+  const translations = {};
+  for (const other of ["en", "zh", "nl"]) {
+    if (other === language) continue;
+    const variant = build(other);
+    translations[other] = Object.fromEntries(Object.entries(variant)
+      .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(card[key])));
+  }
+  return { card, translations };
+}
+
 async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, env }) {
   const matchedItems = extraction.items.map((item) => {
     const match = findBestAliasMatch(item);
@@ -1095,7 +1111,7 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, e
           matchedUniversalId: universalMatch.item.id,
           matchStatus: "universal",
           matchConfidence: universalMatch.confidence,
-          card: universalMenuCard(universalMatch.item, item, targetLanguage),
+          ...localizedCards(targetLanguage, (lang) => universalMenuCard(universalMatch.item, item, lang)),
         };
       }
       return {
@@ -1106,7 +1122,7 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, e
         matchedDishId: null,
         matchStatus: "unmatched",
         matchConfidence: 0,
-        card: unmatchedCard(item, targetLanguage),
+        ...localizedCards(targetLanguage, (lang) => unmatchedCard(item, lang)),
       };
     }
     return {
@@ -1117,7 +1133,7 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, e
       matchedDishId: dish.id,
       matchStatus: "matched",
       matchConfidence: match.confidence,
-      card: buildCard(dish, item.originalName, targetLanguage),
+      ...localizedCards(targetLanguage, (lang) => buildCard(dish, item.originalName, lang)),
     };
   });
   // A refusal or other extraction failure must not trigger a second AI phase.
@@ -1133,6 +1149,7 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, e
       ...item,
       matchStatus: "ai-generated",
       matchConfidence: 0.35,
+      translations: undefined, // Live estimates only exist in the requested language.
       card: aiCard,
     };
   });
