@@ -22,7 +22,7 @@ function makeApp() {
   const image = element("#menuImage", { files: [] });
   element("#menuText", { value: "Pad Thai" });
   element("#targetLanguage", { value: "en" });
-  element("#visual-menu", { scrollIntoView() {} });
+  const list = element("#visual-menu", { hidden: true, scrollIntoView() { this.scrolled = true; } });
   const timers = new Map();
   const requests = [];
   const storage = new Map([["dishkai-legal-disclaimer-accepted-v1", "true"], ["dishkai-ui-lang", "en"]]);
@@ -45,18 +45,21 @@ function makeApp() {
   vm.runInContext(`
     sessionVerified = true;
     privateAccessGranted = true;
-    renderAnalysis = () => {};
+    renderSummary = () => {};
+    renderVisualMenu = () => {};
     incrementUsageCount = () => {};
     globalThis.menuTest = {
       submitMenu, fetchJson, menuErrorMessage, renderLegalStep,
-      setMode: (mode) => { inputMode = mode; },
+      scanSelectedPhoto, analyzeText, analyzeImage,
       setLanguage: (language) => { uiLang = language; },
       translations, MENU_ERROR_TRANSLATIONS,
     };
   `, context);
   return {
     context, api: context.menuTest, form, button, status, image, timers, requests,
-    submit: () => context.menuTest.submitMenu({ preventDefault() {} }),
+    list, storage,
+    submit: () => context.menuTest.submitMenu(context.menuTest.analyzeText),
+    photo: () => context.menuTest.scanSelectedPhoto(),
     respondWith: (handler) => { response = handler; },
   };
 }
@@ -102,14 +105,15 @@ for (const stage of ["headers", "body"]) {
 }
 
 const uploadApp = makeApp();
-uploadApp.api.setMode("image");
-await uploadApp.submit();
+await uploadApp.photo();
+assert.equal(uploadApp.requests.length, 0, "Cancelling the picker sends no request.");
+await uploadApp.api.analyzeImage();
 assert.equal(uploadApp.status.textContent, uploadApp.api.translations.en.imageRequired);
 uploadApp.image.files = [{ type: "image/heic", size: 1000, name: "menu.heic" }];
-await uploadApp.submit();
+await uploadApp.photo();
 assert.equal(uploadApp.status.textContent, uploadApp.api.translations.en.imageUnsupported);
 uploadApp.image.files = [{ type: "image/jpeg", size: 8 * 1024 * 1024 + 1, name: "menu.jpg" }];
-await uploadApp.submit();
+await uploadApp.photo();
 assert.equal(uploadApp.status.textContent, uploadApp.api.translations.en.imageTooLarge);
 assert.equal(uploadApp.requests.length, 0, "Invalid uploads must be stopped before sending.");
 assert.equal(uploadApp.button.disabled, false);
@@ -119,11 +123,37 @@ uploadApp.context.document.createElement = () => ({
   getContext: () => ({ drawImage() {} }),
   toBlob: (callback) => callback({ size: 1000 }),
 });
-await uploadApp.submit();
+await uploadApp.photo();
 assert.equal(uploadApp.requests.length, 1, "A large photo reduced below the limit must still upload.");
+assert.equal(uploadApp.requests[0].url, "/api/analyze-menu-image");
+assert.equal(uploadApp.image.value, "", "The same image can be selected again.");
+assert.equal(uploadApp.list.hidden, false);
+assert.equal(uploadApp.list.scrolled, true);
+assert.equal(uploadApp.image.disabled, false);
 const sentImage = uploadApp.requests[0].options.body.values.find(([key]) => key === "image")[1];
 assert.equal(sentImage.type, "image/jpeg");
 assert.equal(sentImage.size, 1000);
+
+const retry = makeApp();
+retry.image.files = [{ type: "image/png", size: 1024, name: "menu.png" }];
+retry.respondWith(async () => { throw new TypeError("Failed to fetch"); });
+const scan = retry.photo();
+assert.equal(retry.image.disabled, true);
+await retry.photo();
+await scan;
+assert.equal(retry.requests.length, 1, "One upload per selection, even with overlapping events.");
+assert.equal(retry.image.disabled, false);
+assert.equal(retry.list.hidden, true);
+await retry.photo();
+assert.equal(retry.requests.length, 2, "A deliberate second selection retries a failed upload.");
+retry.storage.delete("dishkai-legal-disclaimer-accepted-v1");
+await retry.photo();
+assert.equal(retry.requests.length, 2, "No photo is sent before the safety acknowledgment.");
+
+uploadApp.image.files = [{ type: "image/heic", size: 900, name: "menu.heic" }];
+await uploadApp.photo();
+assert.equal(uploadApp.requests.length, 2, "A decodable HEIC should be converted even if the JPEG grows.");
+assert.equal(uploadApp.requests[1].options.body.values.find(([key]) => key === "image")[1].type, "image/jpeg");
 
 for (const language of ["en", "zh", "nl"]) {
   app.api.setLanguage(language);
@@ -144,4 +174,4 @@ await privateApp.api.fetchJson("/api/private-status", { signal: callerSignal });
 assert.equal(privateApp.requests[0].options.signal, callerSignal);
 assert.equal(privateApp.timers.size, 0, "Private calls keep their existing timeout behavior.");
 
-console.log("Frontend menu upload checks passed: request locking, network errors, full-response timeout, file validation, localization, and synchronized copies.");
+console.log("Frontend menu upload checks passed: automatic scan, same-photo retry, cancellation, request locking, network errors, full-response timeout, file validation, localization, and synchronized copies.");

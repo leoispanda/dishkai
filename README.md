@@ -115,6 +115,8 @@ Privacy and misuse protections:
 
 ### Menu scan reliability
 
+After owner sign-in and the first safety acknowledgment, choosing a photo starts a scan immediately in the saved language. The system picker can offer a camera or a saved image. Cancelling sends nothing. Select the same image again to retry. Pasting text and submitting it remains available under the secondary text control. Unknown-dish contributions are optional and off by default.
+
 - Image extraction permits up to 12,000 output tokens; text extraction scales its budget with the menu line count, up to the same limit. This is an output ceiling, not a fixed token charge. A length-limited response is rejected with `AI_OUTPUT_TRUNCATED` so an incomplete menu is never silently presented as complete.
 - Each request has a 45-second deadline including the response body. An explicit `rate_limit_exceeded` rejection may retry once within a 60-second phase budget if the delay is at most two seconds. Redirects, connection failures, timeouts, server errors, quota errors and refusals end that request. A failed network response can still correspond to a billed request.
 - The menu form prevents duplicate submissions and always releases its busy state. A 125-second browser deadline covers extraction and the optional unmatched-dish AI fallback. Connection failures and backend errors have English, Chinese, and Dutch guidance.
