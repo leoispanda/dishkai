@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { analyzeMenuImage, analyzeMenuText } from "../functions/_shared/menu-analysis.js";
 import { verifyTicket } from "../functions/_shared/dish-ticket.js";
+import { galleryIdentity } from "../functions/_shared/generated-gallery.js";
 import { onRequest } from "../functions/api/generate-dish.js";
 import { metadata } from "../data/internal/index.js";
 
@@ -69,15 +71,18 @@ assert.equal(calls, 2, "Rejected requests must not reach the bridge.");
 async function generate(job, fixture) {
   globalThis.fetch = async (url, init) => {
     assert.equal(url, "https://www.mapkai.com/api/dishkai/generate-dish");
-    assert.deepEqual(JSON.parse(init.body), job);
+    assert.deepEqual(JSON.parse(init.body), { payload: job.payload, signature: job.signature });
     return Response.json(fixture);
   };
   const response = await post({ ...job, prompt: "ignored" });
   assert.equal(response.status, 200);
   return response.json();
 }
-const imageResult = { ok: true, image: "synthetic-webp" };
-assert.deepEqual(await generate(imageTicket, imageResult), imageResult);
+const image = await readFile(new URL("../public/assets/dishes/thumb/101001-carbonara.webp", import.meta.url), "base64");
+const imageResult = await generate(imageTicket, { ok: true, image });
+assert.deepEqual(imageResult, {
+  ok: true, image, imageOrigin: "ai-generated", verified: false, imageSource: "generated-live", imageStored: false,
+});
 const estimate = familiarName => ({ familiarName, verified: false, metadataSource: "ai-fallback" });
 const cards = { en: estimate("Tiramisu"), zh: estimate("提拉米苏"), nl: estimate("Tiramisu") };
 const guide = await generate(ticket, { ok: true, cards, imageTicket });
@@ -86,8 +91,12 @@ assert.deepEqual(guide.galleryImage, { imagePath, thumbPath });
 assert.ok(!("imageTicket" in guide));
 assert.deepEqual(guide.cards, cards, "A gallery illustration must not promote the estimate to verified knowledge.");
 for (const labels of [{ ...cards, en: estimate("Carbonara") }, { en: estimate("Lemon Quince Cloudcake") }]) {
-  const fixture = { ok: true, cards: labels, imageTicket };
-  assert.deepEqual(await generate(ticket, fixture), fixture, "Conflicting or missing gallery matches need the image ticket.");
+  const fixture = { ok: true, cards: labels, imageTicket: { payload: imageTicket.payload, signature: imageTicket.signature } };
+  const generated = await generate(ticket, fixture);
+  const { gallery, ...forwarded } = generated.imageTicket;
+  assert.deepEqual({ ...generated, imageTicket: forwarded }, fixture, "Conflicting or missing gallery matches need the image ticket.");
+  assert.match(gallery.id, /^[a-f0-9]{64}$/);
+  assert.equal(await galleryIdentity(secret, generated.imageTicket), gallery.id);
 }
 
 globalThis.fetch = async () => refuse();

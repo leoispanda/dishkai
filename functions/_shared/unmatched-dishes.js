@@ -107,6 +107,11 @@ export async function readUnmatchedDishBacklog(env) {
   };
 }
 
+// A KV binding may also contain generated images. Check every key before reading or deleting it.
+function eventKeys(page) {
+  return (page.keys || []).filter(key => typeof key?.name === "string" && key.name.startsWith(UNMATCHED_DISH_EVENT_PREFIX));
+}
+
 export async function clearUnmatchedDishBacklog(env) {
   const store = unmatchedDishStore(env);
   if (!store) return { ok: false, configured: false, deleted: 0 };
@@ -116,7 +121,7 @@ export async function clearUnmatchedDishBacklog(env) {
     let cursor;
     do {
       const page = await store.list({ prefix: UNMATCHED_DISH_EVENT_PREFIX, cursor, limit: 1000 });
-      await Promise.all((page.keys || []).map(async (key) => {
+      await Promise.all(eventKeys(page).map(async (key) => {
         await store.delete(key.name);
         deleted += 1;
       }));
@@ -180,7 +185,7 @@ async function readKvEvents(store) {
   let cursor;
   do {
     const page = await store.list({ prefix: UNMATCHED_DISH_EVENT_PREFIX, cursor, limit: 1000 });
-    for (const key of page.keys || []) {
+    for (const key of eventKeys(page)) {
       if (events.length >= MAX_EVENT_READS) break;
       const raw = await store.get(key.name);
       const parsed = parseJson(raw);

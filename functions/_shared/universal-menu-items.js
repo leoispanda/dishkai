@@ -1,7 +1,12 @@
+// Only explicit equivalents share an illustration. The first alias names the
+// image. Other variants keep their own picture even if the guide is shared.
 export const universalMenuItems = [
   universalItem({
     id: "universal-fries",
     aliases: ["fries", "french fries", "chips", "potato fries", "sweet potato fries", "loaded fries", "friet", "frieten", "frites", "patat", "patatas fritas"],
+    illustrationAliases: [
+      ["fries", "french fries", "potato fries", "friet", "frieten", "frites", "patat", "patatas fritas"],
+    ],
     iconTags: ["fried-snack", "ask-staff"],
     copy: {
       en: {
@@ -45,6 +50,9 @@ export const universalMenuItems = [
   universalItem({
     id: "universal-salad",
     aliases: ["salad", "fresh salad", "salade"],
+    illustrationAliases: [
+      ["salad", "salade"],
+    ],
     iconTags: ["salad", "ask-staff"],
     copy: {
       en: {
@@ -88,6 +96,12 @@ export const universalMenuItems = [
   universalItem({
     id: "universal-steak",
     aliases: ["steak", "grilled steak", "ribeye", "ribeye steak", "rib eye steak", "filet mignon", "fillet steak", "tenderloin steak", "beef tenderloin", "beef tenderloin steak", "flank steak", "bavette steak", "bbq steak", "biefstuk", "ossenhaas", "runderhaas", "entrecote", "entrecôte", "steak frites"],
+    illustrationAliases: [
+      ["steak", "biefstuk"],
+      ["ribeye", "ribeye steak", "rib eye steak"],
+      ["entrecote", "entrecôte"],
+      ["beef tenderloin", "beef tenderloin steak", "tenderloin steak", "ossenhaas", "runderhaas"],
+    ],
     iconTags: ["meat", "ask-staff"],
     copy: {
       en: {
@@ -131,6 +145,11 @@ export const universalMenuItems = [
   universalItem({
     id: "universal-lamb",
     aliases: ["lamb", "grilled lamb", "lamb fillet", "lamb filet", "lamb loin", "lamb cutlet", "lamb cutlets", "lamsfilet", "lamsrug", "gegrild lam"],
+    illustrationAliases: [
+      ["grilled lamb", "gegrild lam"],
+      ["lamb fillet", "lamb filet", "lamsfilet"],
+      ["lamb cutlet", "lamb cutlets"],
+    ],
     iconTags: ["meat", "ask-staff"],
     copy: {
       en: {
@@ -174,6 +193,10 @@ export const universalMenuItems = [
   universalItem({
     id: "universal-pork-tenderloin",
     aliases: ["pork tenderloin", "pork fillet", "pork filet", "pork medallions", "varkenshaas", "varkensfilet", "varkenshaas medaillons"],
+    illustrationAliases: [
+      ["pork tenderloin", "pork fillet", "pork filet", "varkenshaas"],
+      ["pork medallions", "varkenshaas medaillons"],
+    ],
     iconTags: ["meat", "ask-staff"],
     copy: {
       en: {
@@ -217,6 +240,11 @@ export const universalMenuItems = [
   universalItem({
     id: "universal-grilled-chicken",
     aliases: ["grilled chicken", "grilled chicken breast", "chicken breast", "chicken fillet", "gegrilde kip", "gegrilde kipfilet", "kipfilet", "poulet grille", "poulet grillé"],
+    illustrationAliases: [
+      ["grilled chicken", "gegrilde kip", "poulet grille", "poulet grillé"],
+      ["grilled chicken breast", "gegrilde kipfilet"],
+      ["chicken fillet", "kipfilet"],
+    ],
     iconTags: ["main", "ask-staff"],
     copy: {
       en: {
@@ -260,6 +288,11 @@ export const universalMenuItems = [
   universalItem({
     id: "universal-prawns",
     aliases: ["prawns", "shrimp", "king prawns", "grilled prawns", "grilled shrimp", "fried prawns", "fried shrimp", "garnalen", "grote garnalen", "scampi", "crevettes", "gambas"],
+    illustrationAliases: [
+      ["shrimp", "garnalen", "crevettes"],
+      ["grilled prawns", "grilled shrimp"],
+      ["fried prawns", "fried shrimp"],
+    ],
     iconTags: ["seafood", "contains-shellfish"],
     copy: {
       en: {
@@ -346,6 +379,11 @@ export const universalMenuItems = [
   universalItem({
     id: "universal-drink",
     aliases: ["drink", "drinks", "beverage", "beverages", "soft drink", "soft drinks", "soda", "water", "beer", "wine", "drank", "drankjes", "frisdrank", "bier", "wijn", "boisson", "boissons", "vin", "biere", "bière"],
+    illustrationAliases: [
+      ["beer", "bier", "biere", "bière"],
+      ["wine", "wijn", "vin"],
+      ["soft drink", "soft drinks", "frisdrank"],
+    ],
     iconTags: ["ask-staff"],
     copy: {
       en: {

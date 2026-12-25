@@ -1,3 +1,4 @@
+import { bindGalleryName } from "./generated-gallery.js";
 import { issueTicket } from "./dish-ticket.js";
 import { containsObviousPersonalData } from "./unmatched-dishes.js";
 import { menuTerm, dutchVerdicts } from "./menu-terms.js";
@@ -1172,12 +1173,13 @@ function storedIllustration(item) {
   const guide = universalMenuItems.find(entry => entry.id === item.matchedUniversalId);
   const alias = guide?.aliases.find(name => normalizeName(name) === item.normalizedName);
   if (guide && !alias) return null;
+  const name = guide?.illustrationAliases?.find(group => group.includes(alias))?.[0] || alias || card.familiarName;
   if (guide?.id === "universal-drink" || guide?.id === "universal-dessert") {
     if (/^(desserts?|sweets?|nagerecht|toetje|dessert van de dag|dessert du jour|drinks?|beverages?|drank|drankjes|boissons?)$/.test(alias)) return null;
-    return { name: alias, description: card.familiarName, components: [], textures: [] };
+    return { name, description: card.familiarName, components: [], textures: [] };
   }
   return {
-    name: alias || card.familiarName,
+    name,
     description: card.shortDescription,
     components: card.composition.map(part => part.name),
     textures: card.texture,
@@ -1242,8 +1244,11 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, p
       if (!input || JSON.stringify(input).length > 1800) continue;
       const operation = write ? "card" : "image";
       const id = operation + ":" + (write ? name.normalize("NFKC").toLowerCase().replace(/\s+/g, " ") : JSON.stringify(input));
-      if (!tickets.has(id)) tickets.set(id, issueTicket(bridge, operation, input));
-      item[write ? "generationTicket" : "imageTicket"] = await tickets.get(id);
+      if (!tickets.has(id)) {
+        const ticket = await issueTicket(bridge, operation, input);
+        tickets.set(id, write ? ticket : await bindGalleryName(bridge, input.name, ticket, "guide"));
+      }
+      item[write ? "generationTicket" : "imageTicket"] = tickets.get(id);
     }
   }
   const aiFallback = generate || !extraction.extractionSource.startsWith("openai") ? { cards: new Map(), source: "none" } : await buildAiFallbackCards(

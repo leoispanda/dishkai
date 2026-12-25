@@ -1,6 +1,6 @@
 {
   "name": "dishkai",
-  "version": "0.2.52",
+  "version": "0.2.53",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "validate:metadata": "node scripts/validate-metadata.mjs",
     "check:menu-matching": "node scripts/check-menu-matching.mjs",
     "check:menu-ai": "node scripts/check-menu-ai.mjs",
-    "check:menu-results": "node scripts/check-generated-dishes.mjs && node scripts/check-menu-results.mjs && node scripts/check-menu-languages.mjs",
+    "check:menu-results": "node scripts/check-generated-dishes.mjs && node scripts/check-generated-gallery.mjs && node scripts/check-menu-results.mjs && node scripts/check-menu-languages.mjs",
     "check:menu-upload-frontend": "node scripts/check-menu-upload-frontend.mjs",
     "check:private-access": "node scripts/check-private-access.mjs",
     "check:private-frontend": "node scripts/check-private-frontend.mjs",

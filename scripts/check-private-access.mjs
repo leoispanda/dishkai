@@ -106,7 +106,7 @@ check("only menu assets, rendered WebPs and scan endpoints are public", async ()
     for (const method of ["GET", "HEAD"]) assert.equal(await requireSiteAccess(request(path, { method }), {}), null);
     assert.equal(isPublicRequest(request(path, { method: "POST" })), false);
   }
-  for (const path of ["/assets/dishes/main/foo.webp", "/assets/dishes/raw/101001.png", "/data/internal/dishes.js", "/login.js", "/demo-data.js"]) {
+  for (const path of ["/assets/dishes/main/foo.webp", "/assets/dishes/raw/101001.png", "/data/internal/dishes.js", "/data/private/generated-dishes/example.json", "/login.js", "/demo-data.js"]) {
     assert.equal((await requireSiteAccess(request(path), env)).status, 404);
   }
   for (const path of ["/login", "/login.html", "/login/"]) {
@@ -273,6 +273,7 @@ check("local public menu works without credentials while owner data stays closed
     assert.equal((await fetchLocal("/login")).headers.get("Location"), "/");
     assert.equal((await fetchLocal("/api/unmatched-dishes")).status, 401);
     assert.equal((await fetchLocal("/data/internal/file.js")).status, 404);
+    assert.equal((await fetchLocal("/data/private/generated-dishes/example.json")).status, 404);
     assert.equal((await fetchLocal("/api/analyze-menu-text", { method: "OPTIONS" })).status, 401);
     const loggedIn = await fetchLocal("/api/private-login", { method: "POST",
       headers: { "Content-Type": "application/json", Origin: server.origin }, body: JSON.stringify({ accessCode: env.DISHKAI_PRIVATE_ACCESS_CODE }) });

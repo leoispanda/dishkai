@@ -18,12 +18,17 @@ node("#targetLanguage").value = "zh";
 const requests = [];
 const generated = [];
 const revoked = [];
+const blobs = new Map();
 let paused = true;
 let generate;
 const context = vm.createContext({
   AbortController, Blob, atob, URL: {
-    createObjectURL: blob => URL.createObjectURL(blob),
-    revokeObjectURL(src) { revoked.push(src); URL.revokeObjectURL(src); },
+    createObjectURL(blob) {
+      const src = URL.createObjectURL(blob);
+      blobs.set(src, blob);
+      return src;
+    },
+    revokeObjectURL(src) { blobs.delete(src); revoked.push(src); URL.revokeObjectURL(src); },
   },
   document: { querySelector: node }, window: { setTimeout, clearTimeout },
   fetch: async (url, options) => {
@@ -55,7 +60,8 @@ vm.runInContext(script.slice(0, binding) + `
     resume: () => submitMenu(() => readTextParts(latestResult.interrupted), true),
     select: value => { expandedOrderIndex = value; },
     current: () => latestResult, textBatches, localizedDish, renderKnowledgeCardMarkup,
-    safeImagePath,
+    safeImagePath, menuRowMarkup, isAiGeneratedImage, translations,
+    setLanguage: lang => { uiLang = lang; },
   };
 `, context);
 const app = context.app;
@@ -87,7 +93,11 @@ generate = async ({ signature }) => {
   if (signature.startsWith("Unknown")) return Response.json({ ok: true, cards, galleryImage: gallery });
   if (signature === "Fries") await holdImage;
   if (signature === "Steak") return Response.json({ ok: false }, { status: 503 });
-  return Response.json({ ok: true, image: photo });
+  return Response.json({
+    ok: true, image: photo, imageOrigin: "ai-generated",
+    imageSource: signature === "Fries" ? "generated-gallery" : "generated-live",
+    label: '</text><script>alert(1)</script>', svg: '<svg onload="alert(1)"/>',
+  });
 };
 await app.submit();
 await flush();
@@ -116,7 +126,35 @@ assert.deepEqual(requests.filter((_, i) => i !== 1).join("\n"), long.join("\n"))
 assert.equal(items[3].generation, "noImage");
 assert.equal(items[0].illustration.imagePath, items.at(-1).illustration.imagePath);
 assert.equal(generated.filter(name => name.startsWith("Quince")).length, 1);
+for (const [item, source] of [[items[0], "generated-live"], [items[2], "generated-gallery"]]) {
+  const picture = item.illustration;
+  assert.equal(picture.imageSource, source);
+  assert.equal(picture.imageOrigin, "ai-generated");
+  assert.equal(picture.imagePath, picture.thumbPath);
+  assert.ok(app.isAiGeneratedImage({ imageOrigin: "none" }, picture.imagePath));
+  const blob = blobs.get(picture.imagePath);
+  assert.equal(blob.type, "image/svg+xml");
+  const svg = await blob.text();
+  assert.match(svg, /<title>[^<]*AI-generated illustration<\/title>/);
+  assert.match(svg, /<text [^>]+>AI<\/text>/);
+  assert.doesNotMatch(svg, /<script|onload|Quince|Fries/);
+  const embedded = svg.match(/href="data:image\/webp;base64,([^"]+)"/)?.[1];
+  assert.deepEqual(Buffer.from(embedded, "base64"), Buffer.from(photo, "base64"), "Keep upstream WebP bytes intact");
+}
 for (const lang of ["zh", "nl", "en"]) {
+  app.setLanguage(lang);
+  const words = app.translations[lang];
+  for (const item of [items[0], items[2], items[5]]) {
+    const localized = app.localizedDish(item, lang, "zh");
+    const row = app.menuRowMarkup(localized);
+    const detail = app.renderKnowledgeCardMarkup(localized);
+    assert.equal(localized.card.imageOrigin, "ai-generated");
+    assert.equal(localized.card.imageSource, item.illustration.imageSource);
+    assert.match(row, /thumbnail-provenance-label[^>]+>AI<\/span>/);
+    assert.ok(row.includes('aria-label="' + words.aiGeneratedImageLabel + '"'));
+    assert.ok(detail.includes("image-provenance-label") && detail.includes(words.aiGeneratedImageLabel));
+    assert.ok(detail.includes(words.aiImageLabel));
+  }
   const match = app.localizedDish(items[1], lang, "zh");
   assert.equal(match.card.imagePath, gallery.imagePath);
   assert.equal(match.card.metadataSource, "dishkai-database");
@@ -127,6 +165,7 @@ for (const lang of ["zh", "nl", "en"]) {
   assert.equal(app.localizedDish(items[2], lang, "zh").card.metadataSource, "universal-generic");
 }
 assert.equal(app.safeImagePath("blob:unrelated"), "");
+assert.equal(app.safeImagePath("data:image/svg+xml,<svg/>"), "");
 const oldImage = items[0].illustration.imagePath;
 let release;
 let previousSignal;
@@ -137,6 +176,7 @@ generate = (_, signal) => {
 node("#menuText").value = "Fries";
 await app.submit();
 assert.ok(revoked.includes(oldImage));
+assert.equal(blobs.size, 0);
 assert.equal(app.safeImagePath(oldImage), "");
 const before = app.current();
 node("#menuText").value = "Carbonara";
@@ -146,4 +186,27 @@ release(Response.json({ ok: true, image: photo }));
 await flush();
 assert.ok(!before.items[0].illustration);
 assert.equal(app.current().items[0].matchedDishId, "carbonara");
-console.log("Passed long paste, ordered resume, gallery-first generation, priority, deduplication, localization and scan cleanup.");
+for (const image of ['<svg onload="alert(1)"/>', photo + '"><x/>', Buffer.from("RIFF1234WEBP<svg/>").toString("base64")]) {
+  generate = async () => Response.json({ ok: true, image, imageSource: "generated-gallery" });
+  node("#menuText").value = "Fries";
+  await app.submit();
+  await flush();
+  assert.equal(app.current().items[0].generation, "noImage");
+  assert.equal(blobs.size, 0);
+}
+// A generation budget failure should leave the existing gallery available.
+const probes = [];
+generate = async ({ signature, cacheOnly }) => {
+  probes.push([signature, cacheOnly]);
+  if (signature === "Steak") return Response.json({}, { status: 429 });
+  if (signature === "Lamb") return Response.json({}, { status: 404 });
+  return Response.json({ ok: true, image: photo, imageOrigin: "ai-generated", imageSource: "generated-gallery" });
+};
+node("#menuText").value = "Steak\nLamb\nFries";
+await app.submit();
+await flush();
+assert.deepEqual(probes, [["Steak", undefined], ["Lamb", true], ["Fries", true]]);
+assert.equal(app.current().items[1].generation, "limited");
+assert.equal(app.current().items[2].illustration.imageSource, "generated-gallery");
+assert.equal(app.current().items[2].illustration.imageOrigin, "ai-generated");
+console.log("Passed ordered resume, gallery priority, deduplication, live and reused AI marks, localization, budget fallback and scan cleanup.");

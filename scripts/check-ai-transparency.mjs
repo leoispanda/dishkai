@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readdir, rm, symlink } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { localDishGallery } from "./local-dish-gallery.mjs";
 import {
+  clearUnmatchedDishBacklog,
   collectUnmatchedDishEntries,
   readUnmatchedDishBacklog,
   recordUnmatchedDishes,
   UNMATCHED_DISH_AGGREGATE_KEY,
+  UNMATCHED_DISH_EVENT_PREFIX,
   UNMATCHED_DISH_RETENTION_SECONDS,
 } from "../functions/_shared/unmatched-dishes.js";
 import { onRequestPost as analyzeText } from "../functions/api/analyze-menu-text.js";
@@ -13,7 +19,7 @@ import { analyzeMenuText } from "../functions/_shared/menu-analysis.js";
 import { createSessionCookie } from "../functions/_shared/security.js";
 
 // Exercise the actual menu collectors and endpoints with synthetic data only.
-// No credentials, live AI calls, file storage, or new dependencies are needed.
+// The gallery test uses a disposable project root. No live AI, KV, credentials or user files.
 const cases = [];
 function check(name, run) { cases.push({ name, run }); }
 const authEnv = { DISHKAI_PRIVATE_ACCESS_CODE: "synthetic-access-code", DISHKAI_SESSION_SECRET: "synthetic-session-secret" };
@@ -86,8 +92,9 @@ function fakeStore() {
     },
     async put(key, value, options = {}) {
       store.writes.push({ key, value, options });
-      data.set(key, { value, expiresAt: clock + options.expirationTtl * 1000 });
+      data.set(key, { value, expiresAt: options.expirationTtl === undefined ? Infinity : clock + options.expirationTtl * 1000 });
     },
+    async delete(key) { data.delete(key); },
     advance(milliseconds) { clock += milliseconds; },
   };
   store.list = async () => ({
@@ -150,6 +157,70 @@ check("new event storage expires after 90 days", async () => {
   assert.ok(await store.get(write.key));
   store.advance(1);
   assert.equal(await store.get(write.key), null);
+});
+
+check("contribution reads and deletes skip unrelated keys even if list ignores the prefix", async () => {
+  const store = fakeStore();
+  const env = { DISHKAI_UNMATCHED_DISHES: store };
+  const otherKeys = [
+    `dishkai:gallery:v1:${"a".repeat(64)}`,
+    UNMATCHED_DISH_AGGREGATE_KEY,
+    "dishkai:unmatched-dishes:v1:eventual:example",
+  ];
+  const retained = JSON.stringify({ items: [unknownItem("Unrelated Dish")] });
+  for (const key of otherKeys) await store.put(key, retained);
+  const result = await recordUnmatchedDishes({ result: { items: [unknownItem("Zorble Fantasia")] }, env });
+  assert.equal(result.stored, true);
+  const read = store.get;
+  const remove = store.delete;
+  store.get = async key => {
+    assert.ok(key.startsWith(UNMATCHED_DISH_EVENT_PREFIX));
+    return read(key);
+  };
+  store.delete = async key => {
+    assert.ok(key.startsWith(UNMATCHED_DISH_EVENT_PREFIX));
+    return remove(key);
+  };
+  const backlog = await readUnmatchedDishBacklog(env);
+  assert.deepEqual(backlog.items.map(item => item.name), ["Zorble Fantasia"]);
+  assert.equal((await clearUnmatchedDishBacklog(env)).deleted, 1);
+  assert.equal((await readUnmatchedDishBacklog(env)).eventCount, 0);
+  store.advance(UNMATCHED_DISH_RETENTION_SECONDS * 1000 + 1);
+  for (const key of otherKeys) assert.equal(await read(key), retained);
+});
+
+check("local gallery survives a restart and prevents overwrites and path escapes", async () => {
+  const root = await mkdtemp(fileURLToPath(new URL("../.dishkai-gallery-test-", import.meta.url)));
+  try {
+    const gallery = localDishGallery(root);
+    const directory = join(root, "data", "private", "generated-dishes");
+    const digest = "a".repeat(64);
+    const key = `dishkai:gallery:v1:${digest}`;
+    const records = ["image-1", "image-2"].map(image => JSON.stringify({ image, aiGenerated: true }));
+    assert.equal(await gallery.get(key, "json"), null);
+    for (const invalid of [UNMATCHED_DISH_AGGREGATE_KEY, key.slice(1), key.toUpperCase(), `${key}/../other`, key + "a"]) {
+      await assert.rejects(gallery.get(invalid), /Invalid generated dish key/);
+      await assert.rejects(gallery.put(invalid, records[0]), /Invalid generated dish key/);
+    }
+    assert.deepEqual(await readdir(root), []);
+    const writes = await Promise.allSettled(records.map(value => gallery.put(key, value)));
+    assert.equal(writes.filter(write => write.status === "fulfilled").length, 1);
+    const saved = records[writes.findIndex(write => write.status === "fulfilled")];
+    await gallery.put(key, saved);
+    await assert.rejects(gallery.put(key, "{"));
+    await assert.rejects(gallery.put(key, "null"));
+    assert.deepEqual(await readdir(directory), [`${digest}.json`]);
+    const restarted = localDishGallery(root);
+    assert.deepEqual(await restarted.get(key, "json"), JSON.parse(saved));
+    const alias = "b".repeat(64);
+    await symlink(`${digest}.json`, join(directory, `${alias}.json`));
+    const aliasKey = `dishkai:gallery:v1:${alias}`;
+    await assert.rejects(restarted.get(aliasKey, "json"));
+    await assert.rejects(restarted.put(aliasKey, saved));
+    assert.equal(await restarted.get(key), saved);
+  } finally {
+    await rm(root, { recursive: true });
+  }
 });
 
 check("aggregate-only stores reject new contributions and leave existing records untouched", async () => {

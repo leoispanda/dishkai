@@ -7,7 +7,7 @@
   <meta name="description" content="DishKAI helps people understand unfamiliar menu names before ordering.">
   <title>DishKAI | Know the dish before you order</title>
   <link rel="icon" href="/assets/brand/dishkai-cloche-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=0.2.52">
+  <link rel="stylesheet" href="/styles.css?v=0.2.53">
 </head>
 <body>
   <header class="topbar compact">
@@ -57,7 +57,7 @@
         </div>
 
         <div class="ai-interaction-note" role="note">
-          <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI uses OpenAI via MapKAI to read menus and fill in missing details and illustrations. Avoid personal information.</p>
+          <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI uses OpenAI via MapKAI to read menus. We save and reuse AI dish illustrations. Please leave out personal details.</p>
           <p data-i18n="aiInteractionDisclosure">AI can misread dishes. Check the original menu and confirm ingredients and allergens with the restaurant.</p>
           <div class="scan-links">
             <details class="scan-disclaimer">
@@ -120,7 +120,7 @@
           <p class="subtitle" data-i18n="aiTransparencySubtitle">How AI is used across DishKAI.</p>
         </div>
         <div class="ai-transparency-copy">
-          <p data-i18n="aiTransparencyIntro">DishKAI uses AI to read menus and match dish names to stored guides. It uses existing illustrations first. AI can supply temporary descriptions and missing illustrations.</p>
+          <p data-i18n="aiTransparencyIntro">DishKAI uses AI to read menus and matches dishes to existing guides. We check the gallery before creating an illustration. New and reused AI images carry an AI label.</p>
           <p data-i18n="aiTransparencyContentMix">Menu reading and dish knowledge are separate. Stored knowledge may include AI-assisted drafting and project checks; it is general dish information, not confirmation of a restaurant's recipe. Live AI estimates are temporary and unverified.</p>
           <p data-i18n="aiTransparencyLimitations">AI can misread a menu, translate incorrectly, match the wrong dish, or miss ingredients and allergens. Composition percentages are estimates; recipes and cross-contact risks vary by restaurant.</p>
           <p data-i18n="aiTransparencyPurpose">DishKAI helps you understand unfamiliar menu names before ordering. It does not provide recipes or certify whether food is safe for you.</p>
@@ -140,8 +140,8 @@
 
           <section id="data" class="ai-transparency-section" aria-labelledby="aiDataTitle">
             <h2 id="aiDataTitle" data-i18n="aiDataTitle">Your menu and data</h2>
-            <p data-i18n="aiDataProcessing">DishKAI runs on Cloudflare. It processes long menus in sections. A list of exact gallery names is matched directly. For other sections and photos, DishKAI contacts OpenAI through an authenticated MapKAI connection. Missing guides and illustrations may require separate requests using dish names and descriptions. If recognition fails, pasted text can still be matched locally.</p>
-            <p data-i18n="aiDataRetention">Storage: this menu-processing code does not save uploaded photos or full menus. AI providers and hosting services may process or retain data under their account settings and terms; DishKAI does not promise that they retain nothing or never use data for training.</p>
+            <p data-i18n="aiDataProcessing">DishKAI runs on Cloudflare. It matches exact lists of known dishes directly. Other menu sections and photos go to OpenAI through an authenticated MapKAI connection. Dish names and descriptions may be sent separately to fill in missing details or images. If recognition fails, pasted text can still be matched locally.</p>
+            <p data-i18n="aiDataRetention">DishKAI saves AI illustrations with an encoded dish identifier and origin details for reuse across scans by all users. They have no automatic expiry. The gallery excludes raw dish names, full menus, uploaded photos and temporary AI guides. This storage is separate from optional contributions. AI and hosting providers may retain or use data under their own settings and terms.</p>
             <p data-i18n="aiDataContribution">Optional contributions: the unchecked box shares only unknown dish-name suggestions and limited language/source metadata for knowledge-base improvement, retained for up to 90 days. Analysis works without this option. Do not include personal information in dish names.</p>
             <p data-i18n="aiDataLegacy">Previously collected unknown-dish records need a separate operator review and deletion or retention decision; this update does not claim they have already been cleared.</p>
             <p data-i18n="aiDataLocal">This browser stores your language and local usage counts. Clear site data to remove your saved preferences and counts.</p>
@@ -199,6 +199,6 @@
     </div>
   </footer>
 
-  <script src="/script.js?v=0.2.52"></script>
+  <script src="/script.js?v=0.2.53"></script>
 </body>
 </html>

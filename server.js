@@ -2,6 +2,7 @@ import { onRequest as generateDish } from "./functions/api/generate-dish.js";
 import { createServer } from "node:http";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
+import { localDishGallery } from "./scripts/local-dish-gallery.mjs";
 import { MAX_MENU_IMAGE_REQUEST_BYTES, analyzeMenuImage, analyzeMenuText } from "./functions/_shared/menu-analysis.js";
 import {
   checkRateLimit,
@@ -27,11 +28,13 @@ const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || "127.0.0.1";
 const JSON_BODY_LIMIT_BYTES = 64 * 1024;
 const localUnmatchedDishesPath = join(root, "data", "private", "unmatched-dish-backlog.json");
+const generatedImages = localDishGallery(root);
 
 function localEnv() {
   return {
     ...process.env,
     DISHKAI_LOCAL_DEV: "true",
+    DISHKAI_GENERATED_IMAGES: generatedImages,
     DISHKAI_UNMATCHED_DISHES: localUnmatchedDishStore(),
   };
 }

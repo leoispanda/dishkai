@@ -12,7 +12,9 @@ Menu input goes to a backend endpoint. AI can extract and normalise names; alias
 
 The public scanner reads exact lists of pictured dishes directly from local metadata (`local-parser`). When needed, the MapKAI backend sends text or photos to OpenAI (`openai` or `openai-vision`). The source is `local-fallback` for a fallback parse and `openai-local` for mixed results. Failed or refused rows cannot start an AI estimate. A long menu can arrive in several ordered sections.
 
-Illustrations come from the verified gallery when available. For missing pictures the scanner can automatically request a temporary illustration using stored guidance or a newly generated guide. A match on translated names can reuse an existing picture without verifying the generated description. Check the image label and the text source separately.
+Illustrations come from the verified gallery when available. The signed image route checks saved AI illustrations next. On a miss it uses stored guidance or a temporary guide to generate an illustration and saves it for other scans. Only an opaque dish identifier, original WebP and provenance details persist in this gallery. A match on translated names can reuse an existing picture without verifying the generated description. Check the image label and the text source separately.
+
+To verify reuse, scan the same dish again in another output language. Confirm that the signed image response shows `generated-gallery`, `imageStored: true`, `imageOrigin: ai-generated` and `verified: false`. Use `cacheOnly: true` for a check that cannot start a generation. Check both the thumbnail and expanded label. A storage failure can leave a marked live image with `imageStored: false`. The shared gallery has no automatic expiry. Clearing optional dish-name contributions does not remove its entries.
 
 ## Review a menu result
 
