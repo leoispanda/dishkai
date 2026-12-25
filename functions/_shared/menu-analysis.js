@@ -1287,7 +1287,7 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, p
     },
     privacy: {
       uploadedImagesStored: false,
-      note: "DishKAI does not persist uploaded images or full menus. Online AI requests pass through MapKAI to OpenAI. Provider terms and retention policies also apply. Unknown dish contributions require a separate optional choice; new KV event records expire after 90 days.",
+      note: "DishKAI does not persist uploaded images or full menus. Online AI requests pass through MapKAI to OpenAI. Generated AI guides and illustrations are shared across scans without automatic expiry. Provider terms and retention policies also apply. Unknown dish contributions require a separate optional choice; new KV event records expire after 90 days.",
     },
     items,
     unmatchedItems: items.filter((item) => item.matchStatus === "unmatched"),

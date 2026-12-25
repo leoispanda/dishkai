@@ -18,7 +18,12 @@ const kv = {
   },
   async put(key, value) { writes++; records.set(key, value); },
 };
-const env = { DISHKAI_MENU_BRIDGE_SECRET: secret, DISHKAI_UNMATCHED_DISHES: kv };
+// Exercise the gallery fallback binding independently of the guide library.
+// Simulate a fresh translation on every scan, even for an identical dish.
+const env = {
+  DISHKAI_MENU_BRIDGE_SECRET: secret, DISHKAI_UNMATCHED_DISHES: kv,
+  DISHKAI_GENERATED_GUIDES: { async get() { return null; }, async put() { throw new Error("offline"); } },
+};
 const image = await readFile(new URL("../public/assets/dishes/thumb/101001-carbonara.webp", import.meta.url), "base64");
 let imageCalls = 0;
 let imageResponse = () => Response.json({ ok: true, image });
@@ -37,7 +42,11 @@ globalThis.fetch = async (url, init) => {
     return imageResponse();
   }
   const imageTicket = await issueTicket(secret, "image", { name: translatedName, description: "temporary description" });
-  const cards = { en: { familiarName: translatedName, verified: false, metadataSource: "ai-fallback" } };
+  const estimate = familiarName => ({
+    familiarName, orderVerdict: "Ask about the ingredients.", shortDescription: "A fruit dessert.",
+    verified: false, restaurantConfirmed: false, metadataSource: "ai-fallback", contentOrigin: "ai-generated",
+  });
+  const cards = { en: estimate(translatedName), zh: estimate("榅桲云朵糕"), nl: estimate("Kweepeerwolkentaart") };
   return Response.json({ ok: true, cards, imageTicket });
 };
 
@@ -76,7 +85,7 @@ assert.notEqual(first.payload, second.payload);
 assert.equal(first.gallery.id, second.gallery.id);
 assert.notEqual(first.gallery.proof, second.gallery.proof);
 await post({ ...first, cacheOnly: true }, 404);
-await post({ ...await issueTicket(secret, "card", "Unlisted"), cacheOnly: true }, 400);
+await post({ ...await issueTicket(secret, "card", "Unlisted"), cacheOnly: true }, 404);
 assert.equal(imageCalls, 0);
 checkImage(await post(first), "generated-live");
 checkImage(await post({ ...second, cacheOnly: true }), "generated-gallery");

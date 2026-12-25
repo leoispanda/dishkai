@@ -83,18 +83,29 @@ const imageResult = await generate(imageTicket, { ok: true, image });
 assert.deepEqual(imageResult, {
   ok: true, image, imageOrigin: "ai-generated", verified: false, imageSource: "generated-live", imageStored: false,
 });
-const estimate = familiarName => ({ familiarName, verified: false, metadataSource: "ai-fallback" });
+const estimate = familiarName => ({
+  familiarName, orderVerdict: "Ask about the ingredients.", shortDescription: "A layered dessert.",
+  verified: false, restaurantConfirmed: false, metadataSource: "ai-fallback", contentOrigin: "ai-generated",
+});
 const cards = { en: estimate("Tiramisu"), zh: estimate("提拉米苏"), nl: estimate("Tiramisu") };
 const guide = await generate(ticket, { ok: true, cards, imageTicket });
 const { imagePath, thumbPath } = text.items[1].card;
 assert.deepEqual(guide.galleryImage, { imagePath, thumbPath });
 assert.ok(!("imageTicket" in guide));
-assert.deepEqual(guide.cards, cards, "A gallery illustration must not promote the estimate to verified knowledge.");
-for (const labels of [{ ...cards, en: estimate("Carbonara") }, { en: estimate("Lemon Quince Cloudcake") }]) {
+for (const lang of ["en", "zh", "nl"]) {
+  assert.equal(guide.cards[lang].familiarName, cards[lang].familiarName);
+  assert.equal(guide.cards[lang].verified, false, "A gallery illustration must not promote the estimate to verified knowledge.");
+  assert.equal(guide.cards[lang].metadataSource, "ai-fallback");
+}
+const unknownNames = { en: estimate("Lemon Quince Cloudcake"), zh: estimate("柠檬榅桲云朵糕"), nl: estimate("Kweepeerwolkentaart") };
+for (const labels of [{ ...cards, en: estimate("Carbonara") }, unknownNames]) {
   const fixture = { ok: true, cards: labels, imageTicket: { payload: imageTicket.payload, signature: imageTicket.signature } };
   const generated = await generate(ticket, fixture);
   const { gallery, ...forwarded } = generated.imageTicket;
-  assert.deepEqual({ ...generated, imageTicket: forwarded }, fixture, "Conflicting or missing gallery matches need the image ticket.");
+  assert.deepEqual(forwarded, fixture.imageTicket, "Conflicting or missing gallery matches need the original image ticket.");
+  assert.equal(generated.galleryImage, undefined);
+  assert.equal(generated.guideSource, "generated-live");
+  assert.equal(generated.guideStored, false);
   assert.match(gallery.id, /^[a-f0-9]{64}$/);
   assert.equal(await galleryIdentity(secret, generated.imageTicket), gallery.id);
 }

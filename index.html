@@ -7,7 +7,7 @@
   <meta name="description" content="DishKAI helps people understand unfamiliar menu names before ordering.">
   <title>DishKAI | Know the dish before you order</title>
   <link rel="icon" href="/assets/brand/dishkai-cloche-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=0.2.53">
+  <link rel="stylesheet" href="/styles.css?v=0.2.54">
 </head>
 <body>
   <header class="topbar compact">
@@ -57,7 +57,7 @@
         </div>
 
         <div class="ai-interaction-note" role="note">
-          <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI uses OpenAI via MapKAI to read menus. We save and reuse AI dish illustrations. Please leave out personal details.</p>
+          <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI reads menus with OpenAI via MapKAI. We save AI-generated dish guides and illustrations for everyone to reuse. Leave out personal details.</p>
           <p data-i18n="aiInteractionDisclosure">AI can misread dishes. Check the original menu and confirm ingredients and allergens with the restaurant.</p>
           <div class="scan-links">
             <details class="scan-disclaimer">
@@ -120,8 +120,8 @@
           <p class="subtitle" data-i18n="aiTransparencySubtitle">How AI is used across DishKAI.</p>
         </div>
         <div class="ai-transparency-copy">
-          <p data-i18n="aiTransparencyIntro">DishKAI uses AI to read menus and matches dishes to existing guides. We check the gallery before creating an illustration. New and reused AI images carry an AI label.</p>
-          <p data-i18n="aiTransparencyContentMix">Menu reading and dish knowledge are separate. Stored knowledge may include AI-assisted drafting and project checks; it is general dish information, not confirmation of a restaurant's recipe. Live AI estimates are temporary and unverified.</p>
+          <p data-i18n="aiTransparencyIntro">DishKAI uses AI to read menus. We look up each dish and its illustration first. AI can fill in missing guides or images. Both keep their AI labels when reused.</p>
+          <p data-i18n="aiTransparencyContentMix">DishKAI’s knowledge base contains general dish information. AI may have helped draft it before review. Newly generated and reused AI guides remain unverified. Ask the restaurant about its own ingredients and preparation.</p>
           <p data-i18n="aiTransparencyLimitations">AI can misread a menu, translate incorrectly, match the wrong dish, or miss ingredients and allergens. Composition percentages are estimates; recipes and cross-contact risks vary by restaurant.</p>
           <p data-i18n="aiTransparencyPurpose">DishKAI helps you understand unfamiliar menu names before ordering. It does not provide recipes or certify whether food is safe for you.</p>
           <div class="ai-transparency-checks">
@@ -141,8 +141,8 @@
           <section id="data" class="ai-transparency-section" aria-labelledby="aiDataTitle">
             <h2 id="aiDataTitle" data-i18n="aiDataTitle">Your menu and data</h2>
             <p data-i18n="aiDataProcessing">DishKAI runs on Cloudflare. It matches exact lists of known dishes directly. Other menu sections and photos go to OpenAI through an authenticated MapKAI connection. Dish names and descriptions may be sent separately to fill in missing details or images. If recognition fails, pasted text can still be matched locally.</p>
-            <p data-i18n="aiDataRetention">DishKAI saves AI illustrations with an encoded dish identifier and origin details for reuse across scans by all users. They have no automatic expiry. The gallery excludes raw dish names, full menus, uploaded photos and temporary AI guides. This storage is separate from optional contributions. AI and hosting providers may retain or use data under their own settings and terms.</p>
-            <p data-i18n="aiDataContribution">Optional contributions: the unchecked box shares only unknown dish-name suggestions and limited language/source metadata for knowledge-base improvement, retained for up to 90 days. Analysis works without this option. Do not include personal information in dish names.</p>
+            <p data-i18n="aiDataRetention">DishKAI saves AI-generated dish guides in English, Chinese and Dutch, along with illustrations, encoded dish identifiers and source details. All users can see the same guides and images on later scans. They have no automatic expiry. This shared library excludes full menus and uploaded photos. It works independently of optional dish-name contributions. AI and hosting providers may retain or use data under their own settings and terms.</p>
+            <p data-i18n="aiDataContribution">You can choose to share unknown dish names to improve the knowledge base. If you tick the box, we retain these suggestions and limited language and source information for up to 90 days. The box is off by default. You can scan without ticking it. Keep personal details out of dish names.</p>
             <p data-i18n="aiDataLegacy">Previously collected unknown-dish records need a separate operator review and deletion or retention decision; this update does not claim they have already been cleared.</p>
             <p data-i18n="aiDataLocal">This browser stores your language and local usage counts. Clear site data to remove your saved preferences and counts.</p>
             <p data-i18n="aiDataRights">For an incorrect result, privacy question, or access/deletion request, contact hello@dishkai.com. You may also contact your competent data-protection authority.</p>
@@ -158,7 +158,7 @@
             <dl class="ai-transparency-labels">
               <div>
                 <dt data-i18n="aiLabelGenerated">AI-generated</dt>
-                <dd data-i18n="aiLabelGeneratedDescription">A live AI estimate or an image generated by AI. Live dish estimates are unverified; generated images are illustrations rather than restaurant photographs.</dd>
+                <dd data-i18n="aiLabelGeneratedDescription">AI created the guide or illustration. AI guides remain unverified even when reused. Illustrations show how a dish might look. The restaurant’s version may differ.</dd>
               </div>
               <div>
                 <dt data-i18n="aiLabelAssisted">AI-assisted</dt>
@@ -166,7 +166,7 @@
               </div>
               <div>
                 <dt data-i18n="aiLabelPrepared">DishKAI knowledge base</dt>
-                <dd data-i18n="aiLabelPreparedDescription">General dish information stored in advance. It is not live AI output or restaurant confirmation; it may have involved AI-assisted drafting and project checks.</dd>
+                <dd data-i18n="aiLabelPreparedDescription">General dish information from the DishKAI knowledge base. It may have been drafted with AI assistance and checked by the project team. Confirm the restaurant’s ingredients with staff.</dd>
               </div>
               <div>
                 <dt data-i18n="aiLabelLocal">Rule-based guidance</dt>
@@ -199,6 +199,6 @@
     </div>
   </footer>
 
-  <script src="/script.js?v=0.2.53"></script>
+  <script src="/script.js?v=0.2.54"></script>
 </body>
 </html>

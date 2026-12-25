@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { createServer } from "node:net";
 import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { localDishGallery, localDishGuides } from "./local-dish-gallery.mjs";
 import { createSessionCookie, hasValidSession } from "../functions/_shared/security.js";
 import { isPublicRequest, requireSiteAccess } from "../functions/_shared/site-access.js";
 import { onRequest as middleware } from "../functions/_middleware.js";
@@ -29,6 +31,8 @@ function signedCookie(payload) {
 const cookie = cookieHeader(await createSessionCookie(env));
 const sharedSessionPayload = { sub: "leo-cindy", exp: Math.floor(Date.now() / 1000) + 3600 };
 const sharedSessionCookie = signedCookie(sharedSessionPayload);
+const fixtureDigest = "d".repeat(64);
+const privateDishPaths = ["generated-dishes", "generated-guides"].map(folder => `/data/private/${folder}/${fixtureDigest}.json`);
 const publicDemoPaths = ["/demo-data.js", "/assets/demo/carbonara.webp", "/assets/demo/margherita-pizza.webp", "/assets/demo/tiramisu.webp"];
 
 check("password login validates server-side and keeps credentials out of responses", async () => {
@@ -106,8 +110,8 @@ check("only menu assets, rendered WebPs and scan endpoints are public", async ()
     for (const method of ["GET", "HEAD"]) assert.equal(await requireSiteAccess(request(path, { method }), {}), null);
     assert.equal(isPublicRequest(request(path, { method: "POST" })), false);
   }
-  for (const path of ["/assets/dishes/main/foo.webp", "/assets/dishes/raw/101001.png", "/data/internal/dishes.js", "/data/private/generated-dishes/example.json", "/login.js", "/demo-data.js"]) {
-    assert.equal((await requireSiteAccess(request(path), env)).status, 404);
+  for (const path of ["/assets/dishes/main/foo.webp", "/assets/dishes/raw/101001.png", "/data/internal/dishes.js", ...privateDishPaths, "/login.js", "/demo-data.js"]) {
+    for (const method of ["GET", "HEAD"]) assert.equal((await requireSiteAccess(request(path, { method }), env)).status, 404);
   }
   for (const path of ["/login", "/login.html", "/login/"]) {
     const response = await requireSiteAccess(request(path), env);
@@ -239,13 +243,13 @@ check("unknown API catch-all requires a session and returns JSON 404 without par
   }
 });
 
-async function startLocalServer() {
+async function startLocalServer(root) {
   const portFinder = createServer();
   await new Promise((resolve, reject) => { portFinder.once("error", reject); portFinder.listen(0, "127.0.0.1", resolve); });
   const port = portFinder.address().port;
   await new Promise((resolve) => portFinder.close(resolve));
-  const child = spawn(process.execPath, ["server.js"], {
-    cwd: fileURLToPath(new URL("../", import.meta.url)),
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../server.js", import.meta.url))], {
+    cwd: root,
     env: { HOST: "127.0.0.1", PORT: String(port), ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -264,16 +268,24 @@ async function startLocalServer() {
 }
 
 check("local public menu works without credentials while owner data stays closed", async () => {
-  const server = await startLocalServer();
-  const fetchLocal = (path, options = {}) => fetch(server.origin + path, { redirect: "manual", ...options });
+  // Keep the entire private data tree disposable, even when analysis reads the local stores.
+  const root = await mkdtemp(fileURLToPath(new URL("../.dishkai-access-test-", import.meta.url)));
+  let server;
   try {
+    await symlink(fileURLToPath(new URL("../public", import.meta.url)), join(root, "public"));
+    await localDishGallery(root).put(`dishkai:gallery:v1:${fixtureDigest}`, JSON.stringify({ image: "synthetic-image" }));
+    await localDishGuides(root).put(`dishkai:guides:v1:${fixtureDigest}`, JSON.stringify({ description: "Synthetic dish" }));
+    server = await startLocalServer(root);
+    const fetchLocal = (path, options = {}) => fetch(server.origin + path, { redirect: "manual", ...options });
     for (const path of ["/", "/index.html", "/script.js", "/styles.css", "/ai-transparency", "/assets/dishes/thumb/101001-carbonara.webp"]) {
       assert.equal((await fetchLocal(path)).status, 200, path);
     }
     assert.equal((await fetchLocal("/login")).headers.get("Location"), "/");
     assert.equal((await fetchLocal("/api/unmatched-dishes")).status, 401);
     assert.equal((await fetchLocal("/data/internal/file.js")).status, 404);
-    assert.equal((await fetchLocal("/data/private/generated-dishes/example.json")).status, 404);
+    for (const path of privateDishPaths) {
+      for (const method of ["GET", "HEAD"]) assert.equal((await fetchLocal(path, { method })).status, 404, path);
+    }
     assert.equal((await fetchLocal("/api/analyze-menu-text", { method: "OPTIONS" })).status, 401);
     const loggedIn = await fetchLocal("/api/private-login", { method: "POST",
       headers: { "Content-Type": "application/json", Origin: server.origin }, body: JSON.stringify({ accessCode: env.DISHKAI_PRIVATE_ACCESS_CODE }) });
@@ -292,7 +304,10 @@ check("local public menu works without credentials while owner data stays closed
     assert.equal((await analyzed.json()).items.length, 1);
     const invalidOrigin = await fetchLocal("/api/analyze-menu-text", { method: "POST", headers: { Cookie: localCookie, Origin: "https://other.test" } });
     assert.equal(invalidOrigin.status, 403);
-  } finally { await server.stop(); }
+  } finally {
+    await server?.stop();
+    await rm(root, { recursive: true });
+  }
 });
 
 for (const { name, run } of cases) {

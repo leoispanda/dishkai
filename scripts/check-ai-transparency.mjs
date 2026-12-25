@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm, symlink } from "node:fs/promises";
+import { mkdtemp, readdir, rm, symlink, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { localDishGallery } from "./local-dish-gallery.mjs";
+import { localDishGallery, localDishGuides } from "./local-dish-gallery.mjs";
 import {
   clearUnmatchedDishBacklog,
   collectUnmatchedDishEntries,
@@ -164,6 +164,7 @@ check("contribution reads and deletes skip unrelated keys even if list ignores t
   const env = { DISHKAI_UNMATCHED_DISHES: store };
   const otherKeys = [
     `dishkai:gallery:v1:${"a".repeat(64)}`,
+    `dishkai:guides:v1:${"a".repeat(64)}`,
     UNMATCHED_DISH_AGGREGATE_KEY,
     "dishkai:unmatched-dishes:v1:eventual:example",
   ];
@@ -218,6 +219,40 @@ check("local gallery survives a restart and prevents overwrites and path escapes
     await assert.rejects(restarted.get(aliasKey, "json"));
     await assert.rejects(restarted.put(aliasKey, saved));
     assert.equal(await restarted.get(key), saved);
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+check("local guides survive a restart and stay isolated from images with the same digest", async () => {
+  const root = await mkdtemp(fileURLToPath(new URL("../.dishkai-guides-test-", import.meta.url)));
+  try {
+    const gallery = localDishGallery(root);
+    const guides = localDishGuides(root);
+    const digest = "a".repeat(64);
+    const imageKey = `dishkai:gallery:v1:${digest}`;
+    const guideKey = `dishkai:guides:v1:${digest}`;
+    const image = JSON.stringify({ image: "synthetic-image", aiGenerated: true });
+    const guide = JSON.stringify({ description: "Synthetic dish", metadataSource: "ai-fallback", verified: false });
+    await gallery.put(imageKey, image);
+    assert.equal(await guides.get(guideKey, "json"), null);
+    for (const invalid of [imageKey, UNMATCHED_DISH_AGGREGATE_KEY, guideKey.slice(0, -1), guideKey + "a",
+      `dishkai:guides:v1:${digest.toUpperCase()}`, `${guideKey}/../generated-dishes`]) {
+      await assert.rejects(guides.get(invalid), /Invalid generated dish key/);
+      await assert.rejects(guides.put(invalid, guide), /Invalid generated dish key/);
+    }
+    await assert.rejects(gallery.get(guideKey), /Invalid generated dish key/);
+    await assert.rejects(gallery.put(guideKey, image), /Invalid generated dish key/);
+    const directory = join(root, "data", "private", "generated-guides");
+    await symlink("generated-dishes", directory);
+    await assert.rejects(guides.get(guideKey), /Invalid dish store directory/);
+    await assert.rejects(guides.put(guideKey, guide), /Invalid dish store directory/);
+    await unlink(directory);
+    await guides.put(guideKey, guide);
+    await assert.rejects(guides.put(guideKey, image), { code: "EEXIST" });
+    assert.deepEqual(await readdir(directory), [`${digest}.json`]);
+    assert.deepEqual(await localDishGuides(root).get(guideKey, "json"), JSON.parse(guide));
+    assert.equal(await localDishGallery(root).get(imageKey), image);
   } finally {
     await rm(root, { recursive: true });
   }

@@ -15,7 +15,7 @@ async function dishId(key, kind, name) {
   return hex(await crypto.subtle.sign("HMAC", key, encoder.encode(prefix + kind + ":" + normalized)));
 }
 
-// A temporary guide can translate the same dish differently on each scan.
+// Regenerating a guide may change its translation without changing the dish.
 // Bind its original, signed menu name to this specific upstream image ticket.
 // Neither the name nor the ticket goes into the persistent record.
 const proofInput = (id, ticket) => encoder.encode(prefix + "ticket:" + id + ":" + ticket.payload);

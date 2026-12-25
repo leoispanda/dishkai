@@ -95,6 +95,40 @@ assert.equal(transparencyPage.hidden, true);
 assert.ok(!/<input[^>]*id="contributeUnknownDishes"[^>]*\bchecked\b/.test(html), "Contributions must not be preselected.");
 assert.ok(!/aiLabelHumanReviewed|estimatedNutrition/.test(script), "Unused review and nutrition claims must not remain in the UI glossary.");
 
+const disclosureChecks = {
+  en: {
+    label: /AI-generated guide.*Unverified/,
+    scan: /save AI-generated dish guides and illustrations.*everyone/,
+    retention: [/English, Chinese and Dutch/, /no automatic expiry/, /excludes full menus and uploaded photos/, /independently of optional dish-name contributions/],
+    reuse: /reused AI guides remain unverified/,
+  },
+  zh: {
+    label: /AI 生成介绍.*未验证/,
+    scan: /AI 生成的菜品介绍和示意图.*保存.*所有用户/,
+    retention: [/中、英、荷三语/, /不设自动过期时间/, /不保存完整菜单和上传的照片/, /无论是否自愿贡献菜名/],
+    reuse: /复用的 AI 介绍均未经验证/,
+  },
+  nl: {
+    label: /AI-gegenereerde uitleg.*Niet geverifieerd/,
+    scan: /bewaren door AI gemaakte uitleg en illustraties.*iedereen/,
+    retention: [/Nederlands, Chinees en Engels/, /zonder automatische vervaldatum/, /geen volledige menu’s of geüploade foto’s/, /los van vrijwillige bijdragen/],
+    reuse: /hergebruikte AI-uitleg blijft ongeverifieerd/,
+  },
+};
+for (const [language, checks] of Object.entries(disclosureChecks)) {
+  const words = app.translations[language];
+  assert.match(words.aiGenerated, checks.label);
+  assert.match(words.uploadProcessingNotice, checks.scan);
+  assert.match(words.aiTransparencyContentMix, checks.reuse);
+  for (const fact of checks.retention) assert.match(words.aiDataRetention, fact);
+  assert.doesNotMatch(words.aiDataRetention, /90/);
+  assert.match(words.aiDataContribution, /90/);
+}
+for (const key of ["uploadProcessingNotice", "aiTransparencyIntro", "aiTransparencyContentMix", "aiDataRetention",
+  "aiDataContribution", "aiLabelGeneratedDescription", "aiLabelPreparedDescription"]) {
+  assert.ok(html.includes(`data-i18n="${key}">${app.translations.en[key]}<`), `English fallback mismatch for ${key}`);
+}
+
 const matched = {
   orderIndex: 1, originalName: "Pad Thai", matchStatus: "matched",
   card: {
@@ -112,6 +146,8 @@ for (const language of ["en", "zh", "nl"]) {
   assert.ok(!grid.innerHTML.includes('menu-card-thumb" aria-hidden'), "The badge must not be hidden from assistive technology.");
   const card = app.renderKnowledgeCardMarkup(matched);
   assert.ok(card.includes(app.translations[language].preparedContentLabel));
+  assert.ok(!card.includes(app.translations[language].aiGenerated));
+  assert.ok(!grid.innerHTML.includes(app.translations[language].aiGenerated));
   assert.ok(card.includes(app.translations[language].compositionEstimateNote));
   assert.ok(card.includes(app.translations[language].allergensNotConfirmed));
   assert.ok(card.includes(app.translations[language].safetyNote));

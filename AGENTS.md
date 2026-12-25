@@ -500,19 +500,18 @@ Unmatched items must still be shown in their original position with a friendly m
 
 ## AI Fallback Rule
 
-If a dish is not found in metadata, a backend AI fallback may generate a temporary structured card.
+For dishes missing from metadata, look up the saved AI guide before requesting a new structured estimate. From v0.2.54 Leo authorizes shared reuse of generated dish guides, separately from the verified metadata and optional name contributions.
 
 AI fallback results must be clearly marked:
 
 - matchStatus: "ai-generated"
 - metadataSource: "ai-fallback"
 - verified: false
+- contentOrigin: "ai-generated"
 
-The UI should show:
+Show both AI origin and unverified status in the menu row and the expanded card in every language, including during image loading or failure. Preserve the separate image labels.
 
-"AI-generated estimate. Not yet verified in DishKAI database."
-
-Do not present AI fallback as verified metadata and do not save it permanently unless a reviewed cache system exists.
+Only validated trilingual guides belong in the signed guide library. Keep the original menu, uploads, prompts and tickets out of this store. Never present an estimate as verified or promote it to reviewed metadata based on reuse.
 
 ## Dish Card Standard
 
