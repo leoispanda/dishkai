@@ -61,9 +61,9 @@ async function requestAttempt({ url, headers, body, providerError }, timeoutMs) 
 
 // Only a confirmed rate-limit rejection can be retried. A failed connection or
 // gateway error may already have incurred a model charge.
-export async function requestAiJson({ url, headers, body, providerError, model, provider }) {
+export async function requestAiJson({ url, headers, body, providerError, model, provider, deadline: phaseDeadline = Infinity }) {
   const serializedBody = JSON.stringify(body);
-  const deadline = Date.now() + REQUEST_BUDGET_MS;
+  const deadline = Math.min(phaseDeadline, Date.now() + REQUEST_BUDGET_MS);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) throw timeoutError();

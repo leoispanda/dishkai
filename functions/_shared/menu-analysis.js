@@ -3,12 +3,16 @@ import { containsObviousPersonalData } from "./unmatched-dishes.js";
 import { menuTerm, dutchVerdicts } from "./menu-terms.js";
 import { metadata } from "../../data/internal/index.js";
 import { universalMenuItems } from "./universal-menu-items.js";
+import { findGalleryDish, normalizeName } from "./dish-gallery.js";
 import { aiError, menuAiConfigured, MENU_MODEL, requestOpenAiJson } from "./openai-client.js";
 
-const MAX_MENU_TEXT_LENGTH = 12000;
+const MENU_BATCH_LINES = 48;
+const MENU_BATCH_CHARACTERS = 8_000;
+const MENU_BATCH_CALLS_PER_PHASE = 8;
+const MENU_PHASE_MS = 60_000;
 export const MAX_MENU_IMAGE_BYTES = 8 * 1024 * 1024;
 export const MAX_MENU_IMAGE_REQUEST_BYTES = MAX_MENU_IMAGE_BYTES + 32 * 1024;
-const AI_FALLBACK_MAX_ITEMS = 30;
+const AI_FALLBACK_BATCH_ITEMS = 8;
 const MENU_IMAGE_OUTPUT_TOKENS = 12_000;
 const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const CHEF_SPECIAL_IMAGE_PATH = "/assets/dishes/fallback/chef-special-pasta.webp";
@@ -24,7 +28,8 @@ const MENU_EXTRACTION_RESPONSE_FORMAT = {
       properties: {
         menuText: {
           type: "string",
-          description: "One visible dish/menu line per line, preserving menu order when available.",
+          enum: [""],
+          description: "Leave empty. The server reconstructs the transcript from originalName.",
         },
         items: {
           type: "array",
@@ -32,7 +37,6 @@ const MENU_EXTRACTION_RESPONSE_FORMAT = {
             type: "object",
             additionalProperties: false,
             properties: {
-              orderIndex: { type: "integer" },
               originalName: { type: "string" },
               cleanName: { type: "string" },
               canonicalCandidate: {
@@ -46,17 +50,14 @@ const MENU_EXTRACTION_RESPONSE_FORMAT = {
               },
               detectedLanguage: { type: "string" },
               possibleCategory: { type: "string" },
-              notes: { type: "string" },
             },
             required: [
-              "orderIndex",
               "originalName",
               "cleanName",
               "canonicalCandidate",
               "matchCandidates",
               "detectedLanguage",
               "possibleCategory",
-              "notes",
             ],
           },
         },
@@ -171,18 +172,11 @@ export const iconTags = {
   creamy: { icon: "🧈", en: "Creamy", zh: "奶香厚重", nl: "Romig" },
 };
 
-function jsonSafeText(value, maxLength = 400) {
-  return String(value || "").trim().slice(0, maxLength);
+function cleanText(value) {
+  return String(value || "").trim();
 }
 
-export function normalizeName(value) {
-  return String(value || "")
-    .toLowerCase()
-    .normalize("NFKC")
-    .replace(/[()[\]{}.,;:!?'"]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+export { normalizeName };
 
 function localize(value, language = "en") {
   if (!value || typeof value !== "object") return value || "";
@@ -204,6 +198,7 @@ const aliasIndex = metadata.dishAliases.map((alias) => ({
   ...alias,
   normalizedAlias: normalizeName(alias.alias),
 }));
+const exactAliasIndex = new Map(aliasIndex.map(alias => [alias.normalizedAlias, alias]));
 const partialAliasIndex = aliasIndex
   .filter((alias) => alias.normalizedAlias.length >= 6)
   .sort((left, right) => (
@@ -219,8 +214,7 @@ const universalAliasIndex = universalMenuItems.flatMap((item) =>
 
 function splitMenuText(menuText) {
   return String(menuText || "")
-    .slice(0, MAX_MENU_TEXT_LENGTH)
-    .split(/\r?\n/)
+    .split(/\r\n?|\n/)
     .map((line) => line.replace(/^\s*[-*•\d.)]+\s*/, "").trim())
     .filter(Boolean)
     .map((line, index) => ({
@@ -247,23 +241,22 @@ Rules:
 - Remove prices, currency symbols, calorie counts, item numbers, and decorative labels from cleanName.
 - Keep useful dish modifiers in cleanName, such as "smoked salmon bagel", "ham and cheese omelette", or "spicy tuna roll".
 - Add canonicalCandidate as the shortest real dish name a diner would recognize or a database should match, for example "Caprese", "Tuna tataki", "Caesar salad", "Goat cheese salad", or "Garlic scampi".
-- Add matchCandidates from most specific to broadest. For "Caprese | pomodori | buffalo mozzarella | pesto", use ["Caprese", "Caprese salad"].
-- If a line contains a dish name plus a description, originalName should be the visible dish name or shortest dish line, and notes can summarize the description.
+- Add distinct alternate matchCandidates from most specific to broadest. Do not repeat names already in the item.
+- If a line contains a dish name plus a description, originalName should be the visible dish name or shortest dish line.
 - Do not output sauce-choice or option-only lines as dishes, such as "Choice pesto mayonnaise or chili mayonnaise".
 - For European café/brunch menus, include items like scrambled eggs, omelette, shakshuka, french toast, eggs benedict, avocado toast, granola bowl, tosti, broodje gezond, croissant, and pain au chocolat.
+Leave menuText empty. Use the items array order and leave cleanName empty if identical to originalName.
 Use this exact shape:
 {
-  "menuText": "one dish or menu line per line, preserving the source order",
+  "menuText": "",
   "items": [
     {
-      "orderIndex": 1,
-      "originalName": "Pad Thai",
+      "originalName": "Pad Thai €14",
       "cleanName": "Pad Thai",
       "canonicalCandidate": "Pad Thai",
-      "matchCandidates": ["Pad Thai"],
+      "matchCandidates": [],
       "detectedLanguage": "en",
-      "possibleCategory": "noodle",
-      "notes": ""
+      "possibleCategory": "noodle"
     }
   ]
 }
@@ -273,7 +266,7 @@ menuText:
 ${menuText}`;
 }
 
-async function runRemoteMenuJson(prompt, env, { imageDataUrl, maxTokens, temperature = 0.1, responseFormat }) {
+async function runRemoteMenuJson(prompt, env, { imageDataUrl, maxTokens, temperature = 0.1, responseFormat, deadline }) {
   const content = imageDataUrl
     ? [
       { type: "text", text: prompt },
@@ -289,17 +282,17 @@ async function runRemoteMenuJson(prompt, env, { imageDataUrl, maxTokens, tempera
     response_format: responseFormat,
     max_completion_tokens: maxTokens,
     temperature,
-  }, env);
+  }, env, deadline);
   return extractJsonObject(response, responseFormat === AI_FALLBACK_RESPONSE_FORMAT ? "cards" : "items");
 }
 
 function extractJsonObject(value, expectedField) {
   const choice = value?.choices?.[0];
-  if (choice?.finish_reason === "length") {
-    throw aiError("AI_OUTPUT_TRUNCATED", "This menu is too long to read in one scan. Please crop it into smaller sections or paste menu text.");
-  }
   if (choice?.message?.refusal || choice?.finish_reason === "content_filter") {
     throw aiError("AI_RESPONSE_REFUSED", "The photo could not be read. Please upload a menu-only photo or paste menu text.", 422);
+  }
+  if (choice?.finish_reason === "length") {
+    throw aiError("AI_OUTPUT_TRUNCATED", "This menu is too long to read in one scan. Please crop it into smaller sections or paste menu text.");
   }
   try {
     const parsed = JSON.parse(choice?.message?.content);
@@ -314,17 +307,17 @@ function cleanExtractedItems(value, fallbackItems) {
   const rawItems = Array.isArray(value?.items) && value.items.length ? value.items : fallbackItems;
   return rawItems
     .map((item, index) => {
-      const originalName = jsonSafeText(item.originalName || item.cleanName || fallbackItems[index]?.originalName);
-      const cleanName = jsonSafeText(item.cleanName || item.originalName || fallbackItems[index]?.cleanName);
+      const originalName = cleanText(item.originalName || item.cleanName || fallbackItems[index]?.originalName);
+      const cleanName = cleanText(item.cleanName || item.originalName || fallbackItems[index]?.cleanName);
       return {
         orderIndex: Number.isFinite(Number(item.orderIndex)) ? Number(item.orderIndex) : index + 1,
         originalName,
         cleanName,
-        canonicalCandidate: jsonSafeText(item.canonicalCandidate || "", 120),
+        canonicalCandidate: cleanText(item.canonicalCandidate || ""),
         matchCandidates: cleanMatchCandidates(item.matchCandidates),
-        detectedLanguage: jsonSafeText(item.detectedLanguage || "unknown", 24),
-        possibleCategory: jsonSafeText(item.possibleCategory || "", 60),
-        notes: jsonSafeText(item.notes || "", 160),
+        detectedLanguage: cleanText(item.detectedLanguage || "unknown"),
+        possibleCategory: cleanText(item.possibleCategory || ""),
+        notes: cleanText(item.notes || ""),
       };
     })
     .filter((item) => item.originalName || item.cleanName)
@@ -335,7 +328,7 @@ function cleanExtractedItems(value, fallbackItems) {
 
 function cleanMatchCandidates(value) {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.map((item) => jsonSafeText(item, 120)).filter(Boolean))].slice(0, 8);
+  return [...new Set(value.map(cleanText).filter(Boolean))].slice(0, 8);
 }
 
 function isOptionOnlyLine(value) {
@@ -346,29 +339,94 @@ function isOptionOnlyLine(value) {
     && /\b(mayonnaise|mayo|sauce|dressing|dip|vinaigrette|aioli)\b/.test(normalized);
 }
 
-async function extractItems(menuText, sourceLanguage, targetLanguage, env) {
-  const fallbackItems = splitMenuText(menuText);
-  if (!fallbackItems.length) return { items: fallbackItems, extractionSource: "local-fallback" };
-  const localResult = {
-    items: cleanExtractedItems({ items: fallbackItems }, fallbackItems),
-    extractionSource: "local-fallback",
-  };
+// Batch complete rows, never fragments of a dish. The deadline and call
+// budget apply to one HTTP request, including any subdivisions after "length".
+async function processMenuBatches(rows, { maxRows, lengthOf, request, useLocal }) {
+  const deadline = Date.now() + MENU_PHASE_MS;
+  let remaining = MENU_BATCH_CALLS_PER_PHASE;
 
-  if (!menuAiConfigured(env)) return localResult;
-  try {
-    const parsed = await runRemoteMenuJson(
-      buildExtractionPrompt(menuText, sourceLanguage, targetLanguage), env,
-      { maxTokens: Math.min(12_000, 1600 + fallbackItems.length * 160), responseFormat: MENU_EXTRACTION_RESPONSE_FORMAT },
-    );
-    return {
-      items: cleanExtractedItems(parsed, fallbackItems),
-      extractionSource: "openai",
-      model: MENU_MODEL,
-    };
-  } catch (error) {
-    console.warn("DishKAI remote text extraction failed", { code: error?.code || "AI_SERVICE_UNAVAILABLE" });
-    return localResult;
+  async function processBatch(batch) {
+    if (!batch.length) return;
+    if (!remaining || Date.now() >= deadline || lengthOf(batch[0]) > MENU_BATCH_CHARACTERS) {
+      return useLocal?.(batch);
+    }
+    remaining--;
+    try {
+      await request(batch, deadline);
+    } catch (error) {
+      const code = error?.code || "AI_SERVICE_UNAVAILABLE";
+      if (code === "AI_OUTPUT_TRUNCATED" && batch.length > 1) {
+        const middle = Math.ceil(batch.length / 2);
+        await processBatch(batch.slice(0, middle));
+        await processBatch(batch.slice(middle));
+        return;
+      }
+      console.warn("DishKAI menu batch unavailable", { code });
+      // Refusals are specific to a batch. Transport, quota or auth errors
+      // should stop further paid calls for this phase.
+      if (code !== "AI_OUTPUT_TRUNCATED" && code !== "AI_RESPONSE_REFUSED") remaining = 0;
+      useLocal?.(batch);
+    }
   }
+
+  let batch = [];
+  let characters = 0;
+  for (const row of rows) {
+    const length = lengthOf(row);
+    if (batch.length && (batch.length >= maxRows || characters + 1 + length > MENU_BATCH_CHARACTERS)) {
+      await processBatch(batch);
+      batch = [];
+      characters = 0;
+    }
+    characters += length + (batch.length ? 1 : 0);
+    batch.push(row);
+  }
+  await processBatch(batch);
+}
+
+async function extractItems(menuText, sourceLanguage, targetLanguage, env) {
+  if (!menuAiConfigured(env)) {
+    return { items: cleanExtractedItems(null, splitMenuText(menuText)), extractionSource: "local-fallback" };
+  }
+  const items = [];
+  const localOrderIndices = new Set();
+  function append(batchItems, local) {
+    for (const item of batchItems) {
+      const orderIndex = items.length + 1;
+      if (local) localOrderIndices.add(orderIndex);
+      items.push({ ...item, orderIndex });
+    }
+  }
+  const lines = menuText.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
+  await processMenuBatches(lines, {
+    maxRows: MENU_BATCH_LINES,
+    lengthOf: line => line.length,
+    useLocal: batch => append(cleanExtractedItems(null, splitMenuText(batch.join("\n"))), true),
+    async request(batch, deadline) {
+      const text = batch.join("\n");
+      const parsed = await runRemoteMenuJson(
+        buildExtractionPrompt(text, sourceLanguage, targetLanguage), env,
+        {
+          maxTokens: Math.min(12_000, 1600 + Math.max(batch.length * 160, text.length)),
+          responseFormat: MENU_EXTRACTION_RESPONSE_FORMAT,
+          deadline,
+        },
+      );
+      // Never promote unprocessed input to an AI-extracted name.
+      if (!parsed.items.length || parsed.items.some(item => !item?.originalName && !item?.cleanName)) {
+        append(cleanExtractedItems(null, splitMenuText(text)), true);
+        return;
+      }
+      append(cleanExtractedItems(parsed, []), false);
+    },
+  });
+  if (localOrderIndices.size === items.length) return { items, extractionSource: "local-fallback" };
+  return {
+    items,
+    extractionSource: localOrderIndices.size ? "openai-local" : "openai",
+    model: MENU_MODEL,
+    localOrderIndices,
+  };
 }
 
 function buildImageExtractionPrompt(sourceLanguage, targetLanguage) {
@@ -379,30 +437,27 @@ Preserve the visible menu order. Do not invent dishes. Do not add house-special 
 Ignore decorative text, addresses, phone numbers, opening hours, allergen legends, and prices unless needed to distinguish a dish.
 This image may be a café, brunch, bistro, tapas, bakery, hotel breakfast, or European restaurant menu.
 Rules:
-- First transcribe dish-like menu lines into menuText, one line per visible item, preserving order.
-- Then create items from menuText. If menuText has readable dish lines, items must not be empty.
+- Leave menuText empty. Return each readable dish once in items in visible order, preserving repeated listings.
 - Include orderable foods even when they are simple: scrambled eggs, omelette, shakshuka, french toast, eggs benedict, avocado toast, granola bowl, croissant, pain au chocolat, tosti, broodje gezond, quiche, cakes, salads, soups, sides, and desserts.
 - Do not output section headers like "Breakfast", "Mains", "Desserts", "Drinks", or "Extras" as dishes.
-- Remove prices, currency symbols, calories, and item numbers from cleanName.
+- Remove prices, currency symbols, calories, and item numbers from cleanName. Leave it empty if identical to originalName.
 - Keep useful modifiers in cleanName, such as protein, sauce, filling, or cooking style.
 - Add canonicalCandidate as the shortest real dish name a diner would recognize or DishKAI should match.
-- Add matchCandidates from most specific to broadest, excluding pure toppings and sauce-only choices.
+- Add distinct alternative matchCandidates, excluding pure toppings and sauce-only choices. Use [] if none.
 - If a dish line wraps across two visual lines, combine it into one item.
-- If confidence is low but the text is readable, include the dish and write the uncertainty in notes instead of dropping it.
+- Include readable dishes even when their meaning is uncertain.
 - Do not output sauce-choice or option-only lines as dishes, such as "Choice pesto mayonnaise or chili mayonnaise".
 Use this exact shape:
 {
-  "menuText": "one dish or menu line per line, preserving the image order",
+  "menuText": "",
   "items": [
     {
-      "orderIndex": 1,
       "originalName": "visible dish name as written",
       "cleanName": "normalized dish name without price",
       "canonicalCandidate": "short real dish name for database matching",
-      "matchCandidates": ["specific candidate", "broader candidate"],
+      "matchCandidates": [],
       "detectedLanguage": "en",
-      "possibleCategory": "noodle",
-      "notes": ""
+      "possibleCategory": "noodle"
     }
   ]
 }
@@ -427,10 +482,11 @@ async function extractItemsFromImage(image, sourceLanguage, targetLanguage, env)
     { imageDataUrl, maxTokens: MENU_IMAGE_OUTPUT_TOKENS, responseFormat: MENU_EXTRACTION_RESPONSE_FORMAT },
   );
   const fallbackItems = splitMenuText(parsed.menuText || "");
+  const items = cleanExtractedItems(parsed, fallbackItems);
   return {
     ok: true,
-    items: cleanExtractedItems(parsed, fallbackItems),
-    menuText: jsonSafeText(parsed.menuText || fallbackItems.map((item) => item.originalName).join("\n"), MAX_MENU_TEXT_LENGTH),
+    items,
+    menuText: String(parsed.menuText || items.map((item) => item.originalName).join("\n")).trim(),
     extractionSource: "openai-vision",
     model: MENU_MODEL,
   };
@@ -474,23 +530,6 @@ function base64EncodeBytes(bytes) {
   return btoa(binary);
 }
 
-function findAliasMatch(cleanName, { exactOnly = false } = {}) {
-  const normalizedName = normalizeName(cleanName);
-  if (!normalizedName) return { alias: null, normalizedName, confidence: 0 };
-  const exact = aliasIndex.find((alias) => alias.normalizedAlias === normalizedName);
-  if (exact) return { alias: exact, normalizedName, confidence: exact.confidence || 1 };
-  if (exactOnly) return { alias: null, normalizedName, confidence: 0 };
-
-  const includes = partialAliasIndex.find((alias) => {
-    return normalizedName.includes(alias.normalizedAlias);
-  });
-  if (includes) {
-    return { alias: includes, normalizedName, confidence: Math.min(includes.confidence || 0.82, 0.86) };
-  }
-
-  return { alias: null, normalizedName, confidence: 0 };
-}
-
 function candidateDishNames(item) {
   const names = [
     item.cleanName,
@@ -499,15 +538,16 @@ function candidateDishNames(item) {
     item.originalName,
   ];
 
+  const direct = new Set(names.map(name => String(name || "").trim()).filter(Boolean));
+  const all = new Set(direct);
   for (const name of [item.cleanName, item.originalName]) {
-    names.push(...heuristicDishNameCandidates(name));
+    for (const guess of heuristicDishNameCandidates(name)) all.add(guess);
   }
-
-  return [...new Set(names.map((name) => jsonSafeText(name, 120)).filter(Boolean))];
+  return { direct, candidates: [...all] };
 }
 
 function heuristicDishNameCandidates(value) {
-  const text = jsonSafeText(value, 160);
+  const text = cleanText(value);
   if (!text || isOptionOnlyLine(text)) return [];
 
   const candidates = [];
@@ -528,38 +568,56 @@ function heuristicDishNameCandidates(value) {
 }
 
 function findBestAliasMatch(item) {
-  const candidates = candidateDishNames(item);
-  for (const candidate of candidates) {
-    const match = findAliasMatch(candidate, { exactOnly: true });
-    if (match.alias) {
-      return {
-        ...match,
-        matchedCandidate: candidate,
-        candidateNames: candidates,
-      };
+  const { direct, candidates } = candidateDishNames(item);
+  function exactMatch(names) {
+    for (const candidate of names) {
+      const normalizedName = normalizeName(candidate);
+      const alias = exactAliasIndex.get(normalizedName);
+      if (alias) {
+        return { alias, normalizedName, confidence: alias.confidence || 1, matchedCandidate: candidate, candidateNames: candidates };
+      }
     }
   }
 
+  const exact = exactMatch(direct);
+  if (exact) return exact;
+
+  // Exact localized names can be more specific than an embedded alias.
+  // Do not turn display names into substring or heuristic matches.
+  const gallery = findGalleryDish([item.cleanName, item.originalName]);
+  if (gallery) {
+    return {
+      alias: { dishId: gallery.dish.id },
+      normalizedName: gallery.normalizedName,
+      matchedCandidate: gallery.matchedCandidate,
+      candidateNames: candidates,
+      confidence: 0.98,
+    };
+  }
+
+  const heuristic = exactMatch(candidates.slice(direct.size));
+  if (heuristic) return heuristic;
   for (const candidate of candidates) {
-    const match = findAliasMatch(candidate);
-    if (match.alias) {
+    const normalizedName = normalizeName(candidate);
+    const alias = partialAliasIndex.find(entry => normalizedName.includes(entry.normalizedAlias));
+    if (alias) {
       return {
-        ...match,
-        matchedCandidate: candidate,
-        candidateNames: candidates,
+        alias, normalizedName, confidence: Math.min(alias.confidence || 0.82, 0.86),
+        matchedCandidate: candidate, candidateNames: candidates,
       };
     }
   }
-  const fallbackName = item.cleanName || item.originalName;
   return {
-    ...findAliasMatch(fallbackName),
+    alias: null,
+    normalizedName: normalizeName(item.cleanName || item.originalName),
+    confidence: 0,
     matchedCandidate: "",
     candidateNames: candidates,
   };
 }
 
 function findUniversalMenuItem(item) {
-  const candidates = candidateDishNames(item);
+  const { candidates } = candidateDishNames(item);
   for (const candidate of candidates) {
     const normalizedName = normalizeName(candidate);
     if (!normalizedName) continue;
@@ -831,21 +889,23 @@ function isChefSpecialItem(item) {
     item.canonicalCandidate,
     ...(item.matchCandidates || []),
   ].map(normalizeName).filter(Boolean);
-  return names.some((name) => (
-    name.includes("chef special")
-    || name.includes("chefs special")
-    || name.includes("chef s special")
-    || name.includes("chef special pasta")
-    || name.includes("special pasta")
-    || name.includes("pasta of the chef")
-    || name.includes("pasta van de chef")
-    || name.includes("pasta del chef")
-    || name.includes("pasta dello chef")
-    || name.includes("daily special")
-    || name.includes("special of the day")
-    || name.includes("主厨")
-    || name.includes("厨师推荐")
-  ));
+  // The only special in the gallery depicts pasta. "Daily special" alone
+  // tells us nothing about the food on the plate.
+  return names.some(name => /\b(?:pasta|spaghetti|linguine|penne|tagliatelle)\b|意面|意大利面/u.test(name))
+    && names.some((name) => (
+      name.includes("chef special")
+      || name.includes("chefs special")
+      || name.includes("chef s special")
+      || name.includes("special pasta")
+      || name.includes("pasta of the chef")
+      || name.includes("pasta van de chef")
+      || name.includes("pasta del chef")
+      || name.includes("pasta dello chef")
+      || name.includes("daily special")
+      || name.includes("special of the day")
+      || name.includes("主厨")
+      || name.includes("厨师推荐")
+    ));
 }
 
 function chefSpecialCard(item, targetLanguage) {
@@ -989,12 +1049,8 @@ function cleanPercent(value, fallback) {
   return Math.max(0, Math.min(100, Math.round(number / 5) * 5));
 }
 
-function shortArray(value, max = 5) {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => jsonSafeText(item, 80))
-    .filter(Boolean)
-    .slice(0, max);
+function cardTextList(value) {
+  return Array.isArray(value) ? value.map(cleanText).filter(Boolean) : [];
 }
 
 function cleanAiFallbackCard(rawCard, item, targetLanguage) {
@@ -1008,25 +1064,25 @@ function cleanAiFallbackCard(rawCard, item, targetLanguage) {
   return {
     ...cardTransparency(targetLanguage, "ai-generated"),
     originalName: item.originalName,
-    familiarName: jsonSafeText(rawCard?.familiarName || item.cleanName || item.originalName, 120),
-    cuisineName: jsonSafeText(rawCard?.cuisineName || localize({ en: "AI estimate", zh: "AI 估算", nl: "AI-schatting" }, targetLanguage), 80),
-    orderVerdict: jsonSafeText(rawCard?.orderVerdict || fallbackMessage[targetLanguage] || fallbackMessage.en, 260),
-    shortDescription: jsonSafeText(rawCard?.shortDescription || fallbackMessage[targetLanguage] || fallbackMessage.en, 260),
+    familiarName: cleanText(rawCard?.familiarName || item.cleanName || item.originalName),
+    cuisineName: cleanText(rawCard?.cuisineName || localize({ en: "AI estimate", zh: "AI 估算", nl: "AI-schatting" }, targetLanguage)),
+    orderVerdict: cleanText(rawCard?.orderVerdict || fallbackMessage[targetLanguage] || fallbackMessage.en),
+    shortDescription: cleanText(rawCard?.shortDescription || fallbackMessage[targetLanguage] || fallbackMessage.en),
     cooking: {
-      methods: shortArray(rawCard?.cooking?.methods, 4).map(display),
-      profile: jsonSafeText(rawCard?.cooking?.profile || "", 220),
+      methods: cardTextList(rawCard?.cooking?.methods).map(display),
+      profile: cleanText(rawCard?.cooking?.profile || ""),
     },
-    composition: composition.slice(0, 7).map((part, index) => ({
-      name: display(jsonSafeText(part?.name || localize({ en: "Ingredient", zh: "食材", nl: "Ingrediënt" }, targetLanguage), 80)),
+    composition: composition.map((part, index) => ({
+      name: display(cleanText(part?.name || localize({ en: "Ingredient", zh: "食材", nl: "Ingrediënt" }, targetLanguage))),
       estimatedPercent: cleanPercent(part?.estimatedPercent, index === 0 ? 50 : 10),
-      role: jsonSafeText(part?.role || "component", 40),
+      role: cleanText(part?.role || "component"),
       optional: Boolean(part?.optional),
     })),
-    basicTaste: shortArray(rawCard?.basicTaste).map(display),
-    distinctiveFlavorSources: shortArray(rawCard?.distinctiveFlavorSources).map(display),
-    texture: shortArray(rawCard?.texture).map(display),
-    watchOuts: shortArray(rawCard?.watchOuts).map(display),
-    visualDisclaimer: jsonSafeText(rawCard?.visualDisclaimer || fallbackMessage[targetLanguage] || fallbackMessage.en, 180),
+    basicTaste: cardTextList(rawCard?.basicTaste).map(display),
+    distinctiveFlavorSources: cardTextList(rawCard?.distinctiveFlavorSources).map(display),
+    texture: cardTextList(rawCard?.texture).map(display),
+    watchOuts: cardTextList(rawCard?.watchOuts).map(display),
+    visualDisclaimer: cleanText(rawCard?.visualDisclaimer || fallbackMessage[targetLanguage] || fallbackMessage.en),
     iconTags: [{ id: "ai-generated", icon: "AI", label: fallbackMessage[targetLanguage] || fallbackMessage.en }],
     metadataSource: "ai-fallback",
     verified: false,
@@ -1038,31 +1094,30 @@ function aiFallbackEnabled(env) {
 }
 
 async function buildAiFallbackCards(unmatchedItems, targetLanguage, env) {
-  if (!aiFallbackEnabled(env) || !unmatchedItems.length) return { cards: new Map(), source: "none" };
-  const targetItems = unmatchedItems.slice(0, AI_FALLBACK_MAX_ITEMS);
-  const prompt = buildAiFallbackPrompt(targetItems, targetLanguage);
-  const maxTokens = Math.min(3500, 650 + targetItems.length * 260);
-
-  try {
-    const parsed = await runRemoteMenuJson(prompt, env, {
-      maxTokens, temperature: 0.25, responseFormat: AI_FALLBACK_RESPONSE_FORMAT,
-    });
-    const rawCards = Array.isArray(parsed.cards) ? parsed.cards : [];
-    const cards = new Map(rawCards.map((card) => {
-      const orderIndex = Number(card.orderIndex);
-      const item = targetItems.find((candidate) => candidate.orderIndex === orderIndex);
-      if (!item) return null;
-      return [orderIndex, cleanAiFallbackCard(card, item, targetLanguage)];
-    }).filter(Boolean));
-    return { cards, source: cards.size ? "openai" : "none", model: cards.size ? MENU_MODEL : undefined };
-  } catch (error) {
-    console.warn("DishKAI AI fallback failed, keeping unmatched cards", { code: error?.code || "AI_SERVICE_UNAVAILABLE" });
-    return { cards: new Map(), source: "none" };
-  }
+  const cards = new Map();
+  if (!aiFallbackEnabled(env) || !unmatchedItems.length) return { cards, source: "none" };
+  await processMenuBatches(unmatchedItems, {
+    maxRows: AI_FALLBACK_BATCH_ITEMS,
+    lengthOf: item => JSON.stringify([item.originalName, item.cleanName, item.possibleCategory]).length,
+    async request(batch, deadline) {
+      const parsed = await runRemoteMenuJson(buildAiFallbackPrompt(batch, targetLanguage), env, {
+        maxTokens: Math.min(3500, 650 + batch.length * 350),
+        temperature: 0.25,
+        responseFormat: AI_FALLBACK_RESPONSE_FORMAT,
+        deadline,
+      });
+      for (const card of parsed.cards) {
+        const orderIndex = Number(card?.orderIndex);
+        const item = batch.find(candidate => candidate.orderIndex === orderIndex);
+        if (item) cards.set(orderIndex, cleanAiFallbackCard(card, item, targetLanguage));
+      }
+    },
+  });
+  return { cards, source: cards.size ? "openai" : "none", model: cards.size ? MENU_MODEL : undefined };
 }
 
 export async function analyzeMenuText({ menuText, sourceLanguage = "auto", targetLanguage = "en", progressive = false, env }) {
-  const cleanMenuText = String(menuText || "").trim().slice(0, MAX_MENU_TEXT_LENGTH);
+  const cleanMenuText = String(menuText || "").trim();
   if (!cleanMenuText) {
     return {
       ok: false,
@@ -1074,7 +1129,13 @@ export async function analyzeMenuText({ menuText, sourceLanguage = "auto", targe
     };
   }
 
-  const extraction = await extractItems(cleanMenuText, sourceLanguage, targetLanguage, env);
+  // A plain list of exact gallery names is already an ordered menu. Keep the
+  // entire section together for AI extraction if any line needs context.
+  const lines = progressive ? splitMenuText(cleanMenuText) : [];
+  const allKnown = lines.length && lines.every(item => findGalleryDish([item.originalName]));
+  const extraction = allKnown
+    ? { items: lines, extractionSource: "local-parser" }
+    : await extractItems(cleanMenuText, sourceLanguage, targetLanguage, env);
   return buildMenuAnalysis({
     sourceLanguage,
     targetLanguage,
@@ -1096,6 +1157,31 @@ function localizedCards(language, build) {
       .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(card[key])));
   }
   return { card, translations };
+}
+
+function hasDishImage(card) {
+  return [card.imagePath, card.thumbPath].some(path =>
+    /^\/?assets\/dishes\/(?:main|thumb|fallback)\/[\w-]+\.webp$/i.test(path));
+}
+
+// The image service accepts culinary details, never a free-form image prompt.
+// For existing guides use stored fields only, including the specific matched
+// alias (e.g. sweet potato fries) when the guide covers several variants.
+function storedIllustration(item) {
+  const card = { ...item.card, ...item.translations?.en };
+  const guide = universalMenuItems.find(entry => entry.id === item.matchedUniversalId);
+  const alias = guide?.aliases.find(name => normalizeName(name) === item.normalizedName);
+  if (guide && !alias) return null;
+  if (guide?.id === "universal-drink" || guide?.id === "universal-dessert") {
+    if (/^(desserts?|sweets?|nagerecht|toetje|dessert van de dag|dessert du jour|drinks?|beverages?|drank|drankjes|boissons?)$/.test(alias)) return null;
+    return { name: alias, description: card.familiarName, components: [], textures: [] };
+  }
+  return {
+    name: alias || card.familiarName,
+    description: card.shortDescription,
+    components: card.composition.map(part => part.name),
+    textures: card.texture,
+  };
 }
 
 async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, progressive, env }) {
@@ -1145,16 +1231,24 @@ async function buildMenuAnalysis({ sourceLanguage, targetLanguage, extraction, p
   if (generate && extraction.extractionSource.startsWith("openai")) {
     const tickets = new Map();
     for (const item of matchedItems) {
-      if (item.matchStatus !== "unmatched" || item.card.metadataSource !== "unmatched") continue;
-      const name = jsonSafeText(item.cleanName || item.originalName, 160);
-      if (!name || containsObviousPersonalData(name) || containsObviousPersonalData(item.originalName)) continue;
-      const id = name.normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
-      if (!tickets.has(id)) tickets.set(id, issueTicket(bridge, "card", name));
-      item.generationTicket = await tickets.get(id);
+      if (extraction.localOrderIndices?.has(item.orderIndex) || hasDishImage(item.card)) continue;
+      const name = item.cleanName || item.originalName;
+      if (!name || [name, item.originalName].some(value =>
+        value.length > 1800 || /[\r\n]/.test(value) || containsObviousPersonalData(value))) continue;
+      const write = item.matchStatus === "unmatched";
+      const input = write ? name : storedIllustration(item);
+      // The shared single-use ticket has a bounded wire format. Never cut a
+      // name mid-word or sign only the prefix of an ambiguous menu line.
+      if (!input || JSON.stringify(input).length > 1800) continue;
+      const operation = write ? "card" : "image";
+      const id = operation + ":" + (write ? name.normalize("NFKC").toLowerCase().replace(/\s+/g, " ") : JSON.stringify(input));
+      if (!tickets.has(id)) tickets.set(id, issueTicket(bridge, operation, input));
+      item[write ? "generationTicket" : "imageTicket"] = await tickets.get(id);
     }
   }
-  const aiFallback = generate || extraction.extractionSource === "local-fallback" ? { cards: new Map(), source: "none" } : await buildAiFallbackCards(
-    matchedItems.filter((item) => item.matchStatus === "unmatched"),
+  const aiFallback = generate || !extraction.extractionSource.startsWith("openai") ? { cards: new Map(), source: "none" } : await buildAiFallbackCards(
+    matchedItems.filter(item => item.matchStatus === "unmatched" && !hasDishImage(item.card)
+      && !extraction.localOrderIndices?.has(item.orderIndex)),
     targetLanguage,
     env,
   );

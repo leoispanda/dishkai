@@ -21,7 +21,7 @@ export function collectUnmatchedDishEntries(result, now = new Date().toISOString
     .map((item) => {
       // This is a cautious filter, not a guarantee that contributed names are anonymous.
       if ([item.originalName, item.cleanName, item.canonicalCandidate, item.possibleCategory]
-        .some(containsObviousPersonalData)) return null;
+        .some(value => value?.length > 1600 || containsObviousPersonalData(value))) return null;
       const name = cleanDishName(item.cleanName || item.canonicalCandidate);
       const canonicalCandidate = cleanDishName(item.canonicalCandidate);
       const id = backlogKey(canonicalCandidate || name);

@@ -10,11 +10,13 @@ Date: **11 October 2026**. Audience: anyone operating, developing, reviewing met
 
 Menu input goes to a backend endpoint. AI can extract and normalise names; aliases select internal dish metadata. The verified database supplies stored knowledge, not the restaurant's exact current ingredients. Local generic guidance and unknown-item notes are rules/data; optional AI estimate cards are newly generated and unverified. A successful scan can still contain an OCR or matching error.
 
-From v0.2.47, the online app sends menus over an authenticated connection to the MapKAI backend for OpenAI processing. The same model handles optional estimates for unmatched names. Check `extractionSource` for `openai` or `openai-vision` and look for `local-fallback` when only pasted text was matched locally. No other AI provider is used. A refusal ends AI processing.
+The public scanner reads exact lists of pictured dishes directly from local metadata (`local-parser`). When needed, the MapKAI backend sends text or photos to OpenAI (`openai` or `openai-vision`). The source is `local-fallback` for a fallback parse and `openai-local` for mixed results. Failed or refused rows cannot start an AI estimate. A long menu can arrive in several ordered sections.
+
+Illustrations come from the verified gallery when available. For missing pictures the scanner can automatically request a temporary illustration using stored guidance or a newly generated guide. A match on translated names can reuse an existing picture without verifying the generated description. Check the image label and the text source separately.
 
 ## Review a menu result
 
-1. Compare the original names and sequence with the menu. Check small text, columns, handwriting, prices and variant/protein words. A long menu may need smaller crops or pasted text; never treat a truncated response as complete.
+1. Compare the original names and sequence with the menu. Check small text, columns, handwriting, prices and variant/protein words. Check the last section of a long paste and resume any interrupted scan. A dense photo may need a crop or pasted text.
 2. Check ambiguous aliases and cuisine context. Similar spelling is not sufficient to assert that two dishes are equivalent. Preserve the original menu name and leave an uncertain item unmatched rather than forcing a confident match.
 3. Separate likely ingredients from confirmed restaurant facts. Sauces, substitutions, shared fryers and preparation can change allergens and dietary suitability. Refer the diner to restaurant staff for confirmation; do not label a dish safe for allergy, pregnancy or medical use based on this tool.
 4. Keep generated cards marked as estimates with `verified: false`. Do not promote them into the verified export without the existing metadata/image review process and its evidence.
@@ -42,7 +44,7 @@ Labels and JSON/DOM origin fields improve transparency but are not evidence that
 - Keep API keys and session secrets in the appropriate server-side secret store. Do not read, print or copy their values into source, browser code, screenshots, chat or logs. Secrets are scoped to their configured project/environment.
 - Confirm authorisation before installing dependencies, changing Cloudflare settings, deploying, touching credentials or taking destructive actions. Routine checks should not mutate accounts or production data.
 - Check root/public parity, all supported UI languages, original menu order, unmatched behavior, first-exposure labels, contribution decline/opt-in, safe errors and actual fallback origin after relevant changes.
-- Reassess scope before enabling currently disabled receipt/image-generation/profile/rating features, adding publication/export modes, changing data collection, or presenting the system for medical or other regulated decisions.
+- Reassess scope before enabling currently disabled receipt, standalone image, profile or rating endpoints, adding publication/export modes, changing data collection, or presenting the system for medical or other regulated decisions.
 
 ## Contextual exercises and record
 

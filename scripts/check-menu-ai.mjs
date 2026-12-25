@@ -164,6 +164,16 @@ check("Text extraction uses the same metadata pipeline", async () => {
   });
 });
 
+check("Exact menu names with stored images skip online AI completely in the scanner", async () => {
+  await withFetch([], async calls => {
+    const result = await analyzeMenuText({ env, progressive: true, menuText: "Carbonara\n提拉米苏\nMisosoep" });
+    assert.equal(result.extractionSource, "local-parser");
+    assert.deepEqual(result.items.map(item => item.matchedDishId), ["carbonara", "tiramisu", "miso-soup"]);
+    assert.ok(result.items.every(item => item.card.imagePath && !item.imageTicket && !item.generationTicket));
+    assert.equal(calls.length, 0);
+  });
+});
+
 check("Whole-menu image and text extraction have larger output budgets", async () => {
   const menu = Array.from({ length: 40 }, (_, index) => extractedItem(index + 1, `Pad Thai ${index + 1}`, "Pad Thai"));
   await withFetch([completion(menu), completion(menu)], async (calls) => {
@@ -172,6 +182,113 @@ check("Whole-menu image and text extraction have larger output budgets", async (
     assert.ok(calls[0].body.max_completion_tokens >= 10_000, "Image OCR still has a small single-response budget");
     assert.ok(calls[1].body.max_completion_tokens >= 6_000, "Long text menus still have a small single-response budget");
     assert.ok(calls[1].body.max_completion_tokens <= 12_000, "Text output budget has no upper bound");
+  });
+});
+
+check("Compact OCR returns names in array order without repeating a transcript", async () => {
+  const items = ["Nasi goreng", "Pad Thai"].map(originalName => ({
+    originalName, cleanName: "", canonicalCandidate: originalName,
+    matchCandidates: [], detectedLanguage: "en", possibleCategory: "",
+  }));
+  const content = JSON.stringify({ menuText: "", items });
+  await withFetch([completion([], { message: { content } })], async calls => {
+    const result = await imageAnalysis();
+    assert.deepEqual(result.items.map(item => [item.orderIndex, item.matchedDishId]), [[1, "nasi-goreng"], [2, "pad-thai"]]);
+    const { properties } = calls[0].body.response_format.json_schema.schema;
+    assert.deepEqual(properties.menuText.enum, [""]);
+    assert.deepEqual(properties.items.items.required, Object.keys(items[0]));
+  });
+});
+
+check("Long pasted menus keep every line, including names beyond the former cutoffs", async () => {
+  const names = ["Nasi goreng", "芒果".repeat(6500) + "🥭", "Pad Thai"];
+  const menuText = names.join("\r\n");
+  await withFetch([completion([extractedItem(1, names[0])]), completion()], async calls => {
+    for (const settings of [{}, env]) {
+      const result = await analyzeMenuText({ menuText, env: settings, progressive: true });
+      assert.deepEqual(result.items.map(item => item.originalName), names);
+      assert.equal(result.items[1].cleanName, names[1]);
+      assert.ok(!result.items[1].generationTicket);
+      assert.equal(result.items[2].matchedDishId, "pad-thai");
+    }
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every(call => !call.options.body.includes("芒果")));
+  });
+});
+
+check("A direct API request batches on line boundaries and renumbers results globally", async () => {
+  const names = Array.from({ length: 99 }, (_, i) => "Pad Thai " + (i + 1) + " " + "x".repeat(126));
+  const groups = [names.slice(0, 48), names.slice(48, 96), names.slice(96)];
+  const responses = groups.map(group => completion(group.map((name, i) => extractedItem(i + 1, name, "Pad Thai"))));
+  await withFetch(responses, async calls => {
+    const result = await analyzeMenuText({ menuText: names.join("\n"), env });
+    assert.equal(result.extractionSource, "openai");
+    assert.deepEqual(result.items.map(item => item.originalName), names);
+    assert.ok(result.items.every((item, i) => item.orderIndex === i + 1 && item.matchedDishId === "pad-thai"));
+    assert.deepEqual(calls.map(call => call.body.messages[1].content.split("\nmenuText:\n")[1]), groups.map(group => group.join("\n")));
+  });
+});
+
+check("Only an explicit output cutoff subdivides text, without using partial JSON", async () => {
+  const names = ["Nasi goreng", "Pad Thai"];
+  await withFetch([
+    completion([extractedItem(1, "Wrong partial item")], { finish_reason: "length" }),
+    ...names.map(name => completion([extractedItem(1, name)])),
+  ], async calls => {
+    const result = await analyzeMenuText({ menuText: names.join("\n"), env });
+    assert.deepEqual(result.items.map(item => item.originalName), names);
+    assert.equal(result.extractionSource, "openai");
+    assert.equal(calls.length, 3);
+    assert.ok(calls[1].body.messages[1].content.endsWith("\n" + names[0]));
+    assert.ok(calls[2].body.messages[1].content.endsWith("\n" + names[1]));
+  });
+});
+
+check("Refused rows in a mixed scan never become generation tickets or estimate inputs", async () => {
+  const names = [...Array(47).fill("Pad Thai"), "Quince Cloudcake", "Berry Cloudcake"];
+  const first = () => completion(names.slice(0, 48).map((name, i) => extractedItem(i + 1, name)));
+  const refusal = () => completion([], { finish_reason: "content_filter" });
+  await withFetch([first(), refusal()], async calls => {
+    const result = await analyzeMenuText({ menuText: names.join("\n"), env, progressive: true });
+    assert.equal(result.extractionSource, "openai-local");
+    assert.deepEqual(result.items.map(item => item.originalName), names);
+    assert.ok(result.items[47].generationTicket);
+    assert.ok(!result.items[48].generationTicket && !result.items[48].imageTicket);
+    assert.equal(calls.length, 2);
+  });
+  await withFetch([first(), refusal(), completion([], { message: { content: '{"cards":[]}' } })], async calls => {
+    await analyzeMenuText({ menuText: names.join("\n"), env: { ...env, DISHKAI_ENABLE_AI_FALLBACK: "true" } });
+    assert.equal(calls.length, 3);
+    assert.ok(calls[2].body.messages[1].content.includes(names[47]));
+    assert.ok(!calls[2].body.messages[1].content.includes(names[48]));
+  });
+});
+
+check("Per-request model budgets fall back to complete rows without losing the tail", async () => {
+  const names = Array.from({ length: 10 }, (_, i) => "Pad Thai " + i + " " + "x".repeat(4000));
+  const responses = names.slice(0, 8).map(name => completion([extractedItem(1, name, "Pad Thai")]));
+  await withFetch(responses, async calls => {
+    const result = await analyzeMenuText({ menuText: names.join("\n"), env });
+    assert.equal(result.extractionSource, "openai-local");
+    assert.deepEqual(result.items.map(item => item.originalName), names);
+    assert.equal(calls.length, 8);
+    assert.ok(calls.every(call => call.body.messages[1].content.length < 24_000));
+  });
+});
+
+check("The legacy estimate path handles more than 30 unknown items in ordered batches", async () => {
+  const menu = Array.from({ length: 35 }, (_, i) => extractedItem(i + 1, "Quince Cloudcake " + i));
+  const responses = [completion(menu)];
+  for (let start = 0; start < menu.length; start += 8) {
+    const cards = menu.slice(start, start + 8).map(item => ({ orderIndex: item.orderIndex, familiarName: item.originalName }));
+    responses.push(completion([], { message: { content: JSON.stringify({ cards }) } }));
+  }
+  await withFetch(responses, async calls => {
+    const result = await imageAnalysis({ env: { ...env, DISHKAI_ENABLE_AI_FALLBACK: "true" } });
+    assert.equal(calls.length, 6);
+    assert.ok(calls.slice(1).every(call => call.body.max_completion_tokens <= 3500));
+    assert.equal(result.aiGeneratedItems.length, menu.length);
+    assert.deepEqual(result.items.map(item => item.card.familiarName), menu.map(item => item.originalName));
   });
 });
 
@@ -443,7 +560,11 @@ check("A text refusal preserves local metadata without generating estimates", as
 });
 
 check("Optional estimates use the same bridge, are unverified and preserve ordering", async () => {
-  const card = { orderIndex: 2, familiarName: "Chef surprise", shortDescription: "A synthetic estimate." };
+  const card = {
+    orderIndex: 2, familiarName: "Chef surprise",
+    shortDescription: "A synthetic estimate. ".repeat(20).trim(),
+    watchOuts: Array.from({ length: 6 }, (_, index) => "Ask staff about " + "ingredient ".repeat(9) + index),
+  };
   await withFetch([
     completion([extractedItem(1, "Pad Thai"), extractedItem(2, "Meteor chef surprise")]),
     completion([], { message: { content: JSON.stringify({ cards: [card] }) } }),
@@ -455,6 +576,8 @@ check("Optional estimates use the same bridge, are unverified and preserve order
     assert.equal(result.items[0].card.verified, true);
     assert.equal(result.items[1].matchStatus, "ai-generated");
     assert.equal(result.items[1].card.verified, false);
+    assert.equal(result.items[1].card.shortDescription, card.shortDescription);
+    assert.deepEqual(result.items[1].card.watchOuts, card.watchOuts);
     assert.deepEqual(calls.map((call) => call.url), [bridgeUrl, bridgeUrl]);
     assert.equal(calls[0].body.response_format.json_schema.name, "dishkai_menu_extraction");
     assert.equal(calls[1].body.response_format.json_schema.name, "dishkai_ai_fallback_cards");

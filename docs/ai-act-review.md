@@ -18,10 +18,11 @@ The operator likely acts as a downstream **AI-system provider** for an applicati
 
 | Function | Current boundary | Assessment |
 | --- | --- | --- |
-| Private menu text/photo analysis | OpenAI extraction through the MapKAI backend since v0.2.47, local text parsing on failure and stored metadata matching | AI-assisted menu understanding. Faithful extraction must be distinguished from newly invented information. |
-| Optional estimate cards | Enabled only by the backend fallback setting; temporary, unverified | Generated text, not verified knowledge or a restaurant guarantee. |
+| Public menu text/photo analysis | Exact lists can use local metadata directly. Other menus use OpenAI extraction through the MapKAI backend with local text fallback. | AI-assisted menu understanding. Faithful extraction must be distinguished from newly invented information. |
+| Temporary estimate cards | After successful extraction, unknown dishes can receive automatic trilingual guides through signed requests. | Keep estimates visibly unverified even when a gallery image is reused. |
 | Stored dish images | AI illustrations imported into website assets | Illustrative references; must not imply photographs of the user's restaurant meal. |
-| Receipt analysis, live image generation, profile/rating writes | Endpoints currently return disabled responses | No active capability to certify. Reassess before enabling. |
+| Temporary illustrations | Signed image requests for eligible dishes without a gallery match | Show AI labels on thumbnails and expanded illustrations. |
+| Receipt analysis, legacy standalone image endpoint, profile/rating writes | Endpoints currently return disabled responses | No active capability to certify. Reassess before enabling. |
 
 For the present intended use, no Annex I regulated-product/safety-component or Annex III decision use case was identified. This is therefore an assessment **outside the high-risk categories**, not an Article 6(3) exemption for an Annex III system. High-risk registration, CE conformity, mandatory high-risk logs and a fundamental-rights impact assessment are not indicated for this menu utility. Review again before medical/clinical use, recruitment, eligibility decisions or other regulated uses are introduced. See [Article 6](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-6).
 

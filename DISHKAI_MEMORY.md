@@ -356,3 +356,8 @@ Codex must still ask before destructive operations, editing secrets, changing Cl
 ## 2026-12-24 · v0.2.51
 - Public text and image analyses issue short-lived single-purpose tickets for unrecognized names after successful extraction. The browser requests one trilingual guide and one illustration per distinct dish via MapKAI. No rescan on language changes. No persistent generated card or image storage and no verified metadata codes for estimates.
 - Keep functions/_shared/dish-ticket.js identical on both services. The existing bridge secret signs tickets, and MapKAI checks expiry, replay, D1 budgets and the AI response. No key in the browser. Provider refusals, vague names and missing illustrations must not block other dishes.
+
+## 2026-12-25 · v0.2.52
+- The scanner accepts long pasted menus without cutting off the text or dish names. Process complete lines in sections, append ordered results, and resume after an interrupted request. Keep bounded uploads, per-call model budgets, origin checks, opt-in and rate limits. Only successful remote rows may start generation.
+- Exact lists of pictured dishes can skip the model. The gallery also recognizes 488 additional exact localized names across 414 dishes. Keep ambiguous and quarantined labels out. Check translated guide names again before requesting an illustration.
+- Use stored guides for image-only jobs. Share jobs across duplicate rows, prioritize the open dish, retain images and provenance across language changes, and release temporary images on a new scan. Keep the existing MapKAI ticket protocol and budgets. Run check:menu-results alongside the menu AI, metadata, access and asset checks.

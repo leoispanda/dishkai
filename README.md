@@ -18,11 +18,11 @@ The local Node server and Pages Functions use the same menu pipeline for all thr
 - `/api/analyze-menu` (legacy text)
 - `/api/analyze-menu-image`
 
-Pasted text can be parsed locally with verified aliases. Photos require a configured OpenAI connection. The local Node server reads its process environment. With no bridge credential, only the local development server can use an explicitly supplied `openai_free_credit_key` for direct OpenAI requests.
+The scanner returns a plain list of exact gallery names locally. Other pasted menus can fall back to local alias matching. Photos require a configured OpenAI connection. The local Node server reads its process environment. With no bridge credential, only the local development server can use an explicitly supplied `openai_free_credit_key` for direct OpenAI requests.
 
 ## Metadata coverage
 
-DishKAI's internal verified metadata currently includes 1155 dishes and 3368 normalized, conflict-free aliases across 28 registered cuisine groups. Every registered cuisine has at least 30 verified dishes after strict re-audit; optional depth remains available only where rows passed the same dish-specific metadata and image gate. Generated expansion layers remain quarantined unless a row is restored through a documented <=30-dish review batch.
+DishKAI's internal verified metadata currently includes 1155 dishes and 3368 normalized, conflict-free aliases across 28 registered cuisine groups. Exact lookup also covers 488 additional localized names for 414 pictured dishes. The gallery index skips conflicting names, generic labels, quarantined entries and records without a matching image pair. Every registered cuisine has at least 30 verified dishes after strict re-audit. Optional depth remains available only where rows passed the same dish-specific metadata and image gate. Generated expansion layers remain quarantined unless a row is restored through a documented <=30-dish review batch.
 
 Validate metadata integrity with:
 
@@ -36,7 +36,7 @@ npm run check:dish-assets
 
 Deploy the `public` directory. Root files and `public/` copies are kept synchronized for Pages deployment.
 
-Cloudflare Pages Functions under `functions/api/` accept anonymous menu submissions. The online app uses the authenticated MapKAI menu endpoint at `https://www.mapkai.com/api/dishkai/menu-credit` for text, photos and optional estimates. MapKAI sends these requests to OpenAI using its designated project credential. The model is fixed at `gpt-5.4-mini`. Only menu extraction and dish estimate requests use this connection.
+Cloudflare Pages Functions under `functions/api/` accept anonymous menu submissions. The online app uses the authenticated MapKAI menu endpoint at `https://www.mapkai.com/api/dishkai/menu-credit` for text, photos and optional estimates. MapKAI sends these requests to OpenAI using its designated project credential. The model is fixed at `gpt-5.4-mini`. For progressive results, the browser posts a signed, single-use ticket to DishKAI's `/api/generate-dish`. The backend validates it and forwards it to MapKAI's corresponding generation endpoint for a trilingual guide or an illustration.
 
 ### Required Cloudflare secrets
 
@@ -44,11 +44,11 @@ Cloudflare Pages Functions under `functions/api/` accept anonymous menu submissi
 - `DISHKAI_SESSION_SECRET` signs the private session cookie.
 - `DISHKAI_MENU_BRIDGE_SECRET` authenticates the server connection. Store the same high-entropy secret of at least 32 visible ASCII characters on both backends. Keep the OpenAI credential on MapKAI in production. Never put either credential in source, frontend code, logs, chat, or `wrangler.toml`.
 
-Deploy the matching MapKAI endpoint before updating DishKAI. Verify with a synthetic menu without signing in. Check for `openai` on text and `openai-vision` on photos in `extractionSource`. If the connection is unavailable, text may return a successful response with `local-fallback` and photos return an error. Old provider and model settings are ignored.
+Deploy the matching MapKAI endpoint before updating DishKAI. Verify with a synthetic menu without signing in. Check `extractionSource` for `local-parser` on an exact list, `openai` on remotely extracted text, `openai-local` on mixed batches and `openai-vision` on photos. If the connection is unavailable, text may return a successful response with `local-fallback` and photos return an error. Old provider and model settings are ignored.
 
 ### Optional Cloudflare variables
 
-Set `DISHKAI_ENABLE_AI_FALLBACK` to `true` to enable temporary, unverified estimate cards for unmatched items after successful extraction. This option uses the same OpenAI connection. A failed or refused extraction ends AI processing.
+The public scanner automatically requests temporary guides and illustrations after successful extraction with a configured bridge. The older synchronous estimate path uses `DISHKAI_ENABLE_AI_FALLBACK=true` when progressive generation is unavailable. Failed or refused rows receive no generation ticket or estimate.
 
 Optional Cloudflare bindings:
 
@@ -67,12 +67,13 @@ Current API endpoints:
 - `POST /api/save-profile`
 - `POST /api/analyze-receipt`
 - `POST /api/save-rating`
-- `POST /api/generate-dish-image`
+- `POST /api/generate-dish` (signed guide and illustration jobs)
+- `POST /api/generate-dish-image` (old disabled private route)
 - `POST /api/clear-recent-scans`
 
 ## Access boundaries
 
-Only the scanner, transparency page, required assets, rendered dish WebPs and three menu POST routes are public alongside the existing administrative authentication endpoints. Keep signed authentication for backlog access and all other protected actions. Historical preview protections remain in place.
+Only the scanner, transparency page, required assets, rendered dish WebPs and the three analysis POST routes plus ticketed generation are public alongside the existing administrative authentication endpoints. Keep signed authentication for backlog access and all other protected actions. Historical preview protections remain in place.
 
 - Authentication uses the existing secret configuration. No password is embedded in the project or saved to browser storage. v0.2.42 requires versioned owner sessions and rejects every session issued before that cutover, even if its signature and expiry are valid. The owner completed the requested password change in Cloudflare; its encrypted saved state was observed, without reading its value. Future password changes alone do not revoke the new session version.
 - Cloudflare Production Settings were read on 11 October 2026: **Fail closed** was already enabled, and both authentication-secret names were present as encrypted values. Their contents were not accessed. Keep fail-closed behavior so exhausted Functions allowance does not serve protected static files; see [Cloudflare routing guidance](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed).
@@ -87,26 +88,30 @@ Run the private access and frontend checks to exercise both anonymous scans and 
 - Private POST APIs reject cross-origin browser requests when an unexpected `Origin` header is present.
 - Expensive/private APIs include best-effort per-IP rate limiting.
 - JSON API request bodies are size-limited before parsing to reduce accidental memory/cost abuse.
-- Application code does not persist uploaded menu images or full menu text. Inputs are sent to configured AI services for processing; provider terms, account tier, retention, logs, regions, DPA and transfer arrangements require operator verification. No promise of zero upstream retention is made.
+- Application code does not persist uploaded menu images or full menu text. Menus that require AI are sent to configured services for processing. Provider terms, account tier, retention, logs, regions, DPA and transfer arrangements require operator verification. No promise of zero upstream retention is made.
 - New unknown-dish contributions are opt-in and limited as described above; legacy backlog records still require owner review.
 - Users are warned not to upload images containing faces, payment details, addresses, phone numbers, or other personal/sensitive information.
 - AI dish illustrations are labelled at first thumbnail exposure and on the full image. They are visual references, not restaurant photographs. The image importer retains exact source bytes and origin/hashes, and blocks transformation when recognised content-credential markers are found. This conservative guard does not validate signatures or detect invisible watermarks, and does not certify robust machine marking or mark preservation.
 - Card/response provenance distinguishes stored knowledge, stored guidance, generated estimates and missing metadata. Ingredient percentages are estimates; restaurant confirmation is needed for allergens, substitutions and cross-contact.
 - The retired personal-decision feature no longer loads or saves discussions. On application startup, only its two obsolete browser-storage keys are removed; menu preferences remain. This cleanup does not erase cloud contributions or AI-provider records.
 - The local Node dev server serves static files from `public/` only, so source files and local configuration are not exposed by static routes.
-- MapKAI applies its shared AI usage limits to menu processing; the footer gives a simple approximate API-cost note for AI scans.
+- MapKAI enforces its shared AI usage limits and a separate daily image budget. No scan grants unrestricted image generation.
 - Menu image request bodies are stream-bounded before multipart parsing; the accepted upload formats are JPEG, PNG, WebP, and GIF.
 
 ### Menu scan reliability
 
 Choosing a photo starts a scan immediately in the saved language. The system picker can offer a camera or a saved image. Cancelling sends nothing. Select the same image again to retry. Pasting text and submitting it remains available on the same screen. Unknown-dish contributions are optional and off by default.
 
-- Image extraction permits up to 12,000 output tokens; text extraction scales its budget with the menu line count, up to the same limit. This is an output ceiling, not a fixed token charge. A length-limited response is rejected with `AI_OUTPUT_TRUNCATED` so an incomplete menu is never silently presented as complete.
-- Each request has a 45-second deadline including the response body. An explicit `rate_limit_exceeded` rejection may retry once within a 60-second phase budget if the delay is at most two seconds. Redirects, connection failures, timeouts, server errors, quota errors and refusals end that request. A failed network response can still correspond to a billed request.
-- The menu form prevents duplicate submissions and always releases its busy state. A 125-second browser deadline covers extraction and the optional unmatched-dish AI fallback. Connection failures and backend errors have English, Chinese, and Dutch guidance.
+- Paste the entire menu. The browser sends complete lines in sections of up to 48 lines or 8,000 UTF-16 code units, appending clickable results in order. If a request fails, continue from the interrupted section. Completed sections and the open dish are retained. The API still bounds each JSON body at 64 KiB. Direct callers should batch larger payloads. An unusually long single line that fits the request envelope is preserved for local parsing. The browser splits a larger unwrapped paste at a separator or a Unicode-safe boundary.
+- The backend also batches direct and legacy text requests. Each extraction or legacy estimate phase shares a 60-second deadline and up to eight batch operations. Text over the per-call model output budget is subdivided on a confirmed length error. Remaining text uses local matching when the phase budget runs out. Legacy estimates process groups of eight. Display text and warnings are no longer cut mid-sentence.
+- Photo extraction uses one request and reconstructs the transcript from ordered names to avoid repeating the output. The bridge permits up to 12,000 extraction tokens per call and 3,500 per legacy estimate call. If a photo still returns a length error, the scanner reports `AI_OUTPUT_TRUNCATED` and offers a crop or the full pasted menu.
+- Gallery images take priority. Existing guides without pictures can request an illustration from stored culinary fields. Unknown dishes receive a temporary three-language estimate first. If the translated names identify a single existing gallery entry, its illustration is reused and the estimate stays unverified. Otherwise the signed image job runs automatically. Unclear names, refusals and unavailable images leave the rest of the menu usable.
+- Each scan shares jobs across duplicate rows, including later sections. Two guides and one image can be processed concurrently, prioritizing the open dish. Language changes merge stored translations with shared fields and never rescan. A new scan aborts outstanding jobs and releases temporary image URLs. Generated results are not added to the verified gallery.
+- Each extraction or synchronous estimate attempt has a 45-second deadline including the response body. An explicit `rate_limit_exceeded` rejection may retry once within a 60-second phase budget if the delay is at most two seconds. Redirects, connection failures, timeouts, server errors, quota errors and refusals end that request. A failed network response can still correspond to a billed request.
+- The menu form prevents duplicate submissions and always releases its busy state. Each analysis request has a 125-second browser deadline. Each progressive guide or image request has a separate 115-second deadline. Connection failures and backend errors have English, Chinese, and Dutch guidance.
 - The browser checks JPEG, PNG, WebP or GIF format and the 8 MB size limit after compression. Convert HEIC if the browser cannot decode it. Images are sent inline for temporary processing.
 - Backend logs contain error codes, model, timing, and provider request IDs where available, without API keys, images, menu text, or raw provider error bodies. To investigate an intermittent failure, check the response code and the corresponding Cloudflare Function log; a working scan today cannot establish yesterday's failure cause.
-- Offline regressions: `npm run check:menu-ai`, `npm run check:menu-upload-frontend`, and `npm run check:menu-matching`. These use synthetic fixtures and no real credentials.
+- Offline regressions: `npm run check:menu-ai`, `npm run check:menu-results`, `npm run check:menu-upload-frontend`, and `npm run check:menu-matching`. These use synthetic fixtures and no real credentials.
 
 ## AI transparency and operations
 

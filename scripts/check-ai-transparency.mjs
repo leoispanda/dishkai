@@ -112,6 +112,7 @@ check("contributed examples retain only cleaned dish names", () => {
   assert.equal(entries[0].name, "Zorble Fantasia");
   assert.equal(JSON.stringify(entries).includes("an original menu note"), false);
   assert.equal(collectUnmatchedDishEntries({ items: [{ originalName: "Unprocessed menu note", matchStatus: "unmatched" }] }).length, 0);
+  assert.equal(collectUnmatchedDishEntries({ items: [unknownItem("Menu", "Unwrapped text ".repeat(600))] }).length, 0);
 });
 
 check("obvious contact information and addresses are excluded from contributions", () => {

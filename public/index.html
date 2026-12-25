@@ -7,7 +7,7 @@
   <meta name="description" content="DishKAI helps people understand unfamiliar menu names before ordering.">
   <title>DishKAI | Know the dish before you order</title>
   <link rel="icon" href="/assets/brand/dishkai-cloche-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=0.2.51">
+  <link rel="stylesheet" href="/styles.css?v=0.2.52">
 </head>
 <body>
   <header class="topbar compact">
@@ -26,7 +26,7 @@
     <section id="home" class="hero section">
       <div class="hero-copy">
         <h1 data-i18n="heroTitle">Menu Scan</h1>
-        <p id="scanHint" class="subtitle" data-i18n="heroSubtitle">Choose a photo to scan it automatically, or paste your menu below.</p>
+        <p id="scanHint" class="subtitle" data-i18n="heroSubtitle">Choose a photo or paste your menu. Open any dish while the illustrations load.</p>
       </div>
 
       <form id="menuForm" class="analysis-panel" method="post">
@@ -51,13 +51,13 @@
           </label>
           <div class="text-fallback">
             <label for="menuText" id="textLabel" data-i18n="textMode">Paste text</label>
-            <textarea id="menuText" name="menuText" rows="3" maxlength="12000" aria-labelledby="textLabel" data-i18n-placeholder="menuTextPlaceholder"></textarea>
+            <textarea id="menuText" name="menuText" rows="3" aria-labelledby="textLabel" data-i18n-placeholder="menuTextPlaceholder"></textarea>
             <button id="generateButton" class="button" type="submit" data-i18n="generate">Generate visual menu</button>
           </div>
         </div>
 
         <div class="ai-interaction-note" role="note">
-          <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI uses OpenAI via MapKAI to read menus and create guides and illustrations for unlisted dishes. Avoid personal information.</p>
+          <p id="scanNotice" data-i18n="uploadProcessingNotice">DishKAI uses OpenAI via MapKAI to read menus and fill in missing details and illustrations. Avoid personal information.</p>
           <p data-i18n="aiInteractionDisclosure">AI can misread dishes. Check the original menu and confirm ingredients and allergens with the restaurant.</p>
           <div class="scan-links">
             <details class="scan-disclaimer">
@@ -89,9 +89,10 @@
     <section id="visual-menu" hidden class="section visual-menu-section">
       <div class="section-heading compact-heading">
 
-        <h2 data-i18n="menuListTitle">Tap a dish to understand it.</h2>
+        <h2 data-i18n="menuListTitle">Detected dishes</h2>
       </div>
       <div id="menuSummary" class="summary-strip" role="status" aria-live="polite"></div>
+      <button type="button" class="button resume-scan" id="resumeScan" data-i18n="resumeScan" hidden>Continue reading</button>
       <div id="visualMenuGrid" class="menu-list"></div>
     </section>
 
@@ -119,7 +120,7 @@
           <p class="subtitle" data-i18n="aiTransparencySubtitle">How AI is used across DishKAI.</p>
         </div>
         <div class="ai-transparency-copy">
-          <p data-i18n="aiTransparencyIntro">DishKAI uses AI to read menu photos, extract and normalise dish names, and help match them to a stored knowledge base. For unlisted dishes, AI creates temporary guides in three languages and illustrative images.</p>
+          <p data-i18n="aiTransparencyIntro">DishKAI uses AI to read menus and match dish names to stored guides. It uses existing illustrations first. AI can supply temporary descriptions and missing illustrations.</p>
           <p data-i18n="aiTransparencyContentMix">Menu reading and dish knowledge are separate. Stored knowledge may include AI-assisted drafting and project checks; it is general dish information, not confirmation of a restaurant's recipe. Live AI estimates are temporary and unverified.</p>
           <p data-i18n="aiTransparencyLimitations">AI can misread a menu, translate incorrectly, match the wrong dish, or miss ingredients and allergens. Composition percentages are estimates; recipes and cross-contact risks vary by restaurant.</p>
           <p data-i18n="aiTransparencyPurpose">DishKAI helps you understand unfamiliar menu names before ordering. It does not provide recipes or certify whether food is safe for you.</p>
@@ -139,7 +140,7 @@
 
           <section id="data" class="ai-transparency-section" aria-labelledby="aiDataTitle">
             <h2 id="aiDataTitle" data-i18n="aiDataTitle">Your menu and data</h2>
-            <p data-i18n="aiDataProcessing">The online app runs on Cloudflare. DishKAI sends your menu through an authenticated MapKAI server connection to OpenAI. If estimates are enabled, OpenAI also receives the names of unmatched dishes. If recognition fails, DishKAI can still match pasted text locally.</p>
+            <p data-i18n="aiDataProcessing">DishKAI runs on Cloudflare. It processes long menus in sections. A list of exact gallery names is matched directly. For other sections and photos, DishKAI contacts OpenAI through an authenticated MapKAI connection. Missing guides and illustrations may require separate requests using dish names and descriptions. If recognition fails, pasted text can still be matched locally.</p>
             <p data-i18n="aiDataRetention">Storage: this menu-processing code does not save uploaded photos or full menus. AI providers and hosting services may process or retain data under their account settings and terms; DishKAI does not promise that they retain nothing or never use data for training.</p>
             <p data-i18n="aiDataContribution">Optional contributions: the unchecked box shares only unknown dish-name suggestions and limited language/source metadata for knowledge-base improvement, retained for up to 90 days. Analysis works without this option. Do not include personal information in dish names.</p>
             <p data-i18n="aiDataLegacy">Previously collected unknown-dish records need a separate operator review and deletion or retention decision; this update does not claim they have already been cleared.</p>
@@ -198,6 +199,6 @@
     </div>
   </footer>
 
-  <script src="/script.js?v=0.2.51"></script>
+  <script src="/script.js?v=0.2.52"></script>
 </body>
 </html>

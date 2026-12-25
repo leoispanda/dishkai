@@ -55,7 +55,7 @@ function providerError(response, payload) {
   return error;
 }
 
-export async function requestOpenAiJson(body, env) {
+export async function requestOpenAiJson(body, env, deadline) {
   const connection = menuConnection(env);
   if (!connection) throw aiError("AI_PROVIDER_NOT_CONFIGURED", "Menu reading is not configured.", 503);
   const { url, token } = connection;
@@ -66,5 +66,6 @@ export async function requestOpenAiJson(body, env) {
     model: MENU_MODEL,
     provider: "openai",
     providerError,
+    deadline,
   });
 }

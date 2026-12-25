@@ -1,3 +1,12 @@
+// These localized labels need more context before identifying a specific dish.
+// Never infer a new gallery alias from them. Explicit reviewed aliases win.
+export const displayOnlyDishNames = [
+  "loempia's", "spaghetti bolognese", "ceviche", "pastel", "tapioca", "prawn curry", "fish curry",
+  "cha siu", "kip saté", "pastei", "alfajores", "roggebrood", "suikerbrood", "kaneelbroodjes",
+  "roti", "nasi", "bami", "sill", "kibe", "ribbe",
+  "冷肉冻", "黑血肠", "葡萄叶卷", "中东烤饼", "蚕豆泥", "嫩鲱鱼", "烤海鲷",
+];
+
 export const dishAliases = [
   { alias: "carbonara", dishId: "carbonara", language: "it", matchType: "canonical", confidence: 1 },
   { alias: "spaghetti carbonara", dishId: "carbonara", language: "en", matchType: "menu-variant", confidence: 0.98 },
