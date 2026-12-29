@@ -23,7 +23,7 @@ The goal is trust, not raw count. Promote a dish only when its metadata, aliases
    - `git log --oneline -5`
    - `node scripts/validate-metadata.mjs`
    - `node scripts/check-dish-assets.mjs`
-   - `node scripts/audit-verified-dishes.mjs`
+   - `node scripts/audit-verified-dishes.mjs --check` (read-only counts and asset audit)
 4. If `node` is not on PATH, use the bundled Codex workspace Node path.
 5. Identify the next batch from `metadata.dishes`, `quarantinedDishes`, audit reports, and cuisine counts. Do not rely on stale prose counts when validators disagree.
 
@@ -87,7 +87,7 @@ Do not promote:
 
 7. Update audit artifacts.
    - Add a batch report markdown file with batch size, scope, candidate rule, metadata action, image action, overview path, decision, and a compact audit table.
-   - Update or regenerate central reports via `scripts/audit-verified-dishes.mjs`.
+   - Only when report generation is in scope, run `node scripts/audit-verified-dishes.mjs` to rewrite the central reports and image overviews. Use `--check` for inspection.
    - Update `DISHKAI_MEMORY.md` after meaningful product/architecture/database decisions.
    - Update roadmap prose when counts or priorities change.
 
@@ -102,7 +102,7 @@ node --check data/internal/ingredients.js
 node --check data/internal/seasonings.js
 node scripts/validate-metadata.mjs
 node scripts/check-dish-assets.mjs
-node scripts/audit-verified-dishes.mjs
+node scripts/audit-verified-dishes.mjs --check
 git diff --check
 git diff --cached --check
 ```

@@ -634,16 +634,23 @@ function buildHighRiskReport(rows) {
 }
 
 async function main() {
-  await fs.mkdir(auditDir, { recursive: true });
+  const args = process.argv.slice(2);
+  if (args.length && (args.length !== 1 || args[0] !== "--check")) {
+    throw new Error("Usage: node scripts/audit-verified-dishes.mjs [--check]");
+  }
+  const checkOnly = args[0] === "--check";
   const rows = await buildAuditRows();
   const aliasRows = buildAliasRows(rows);
   const verifiedRows = rows.filter((row) => row.dish.verifiedExported);
   const assetSummary = await buildAssetSummary(verifiedRows);
-  const overviewLinks = await writeOverviewFiles(rows);
-  await fs.writeFile(path.join(rootDir, "DISHKAI_FULL_AUDIT_REPORT.md"), buildFullReport(rows, aliasRows, assetSummary, overviewLinks));
-  await fs.writeFile(path.join(rootDir, "DISHKAI_HIGH_RISK_DISHES.md"), buildHighRiskReport(rows));
-  await fs.writeFile(path.join(rootDir, "DISHKAI_DISH_LIST.md"), buildDishListDoc());
-  await fs.writeFile(path.join(rootDir, "data/internal/DISH_IMAGE_CODE_LIST.md"), buildImageCodeListDoc());
+  if (!checkOnly) {
+    await fs.mkdir(auditDir, { recursive: true });
+    const overviewLinks = await writeOverviewFiles(rows);
+    await fs.writeFile(path.join(rootDir, "DISHKAI_FULL_AUDIT_REPORT.md"), buildFullReport(rows, aliasRows, assetSummary, overviewLinks));
+    await fs.writeFile(path.join(rootDir, "DISHKAI_HIGH_RISK_DISHES.md"), buildHighRiskReport(rows));
+    await fs.writeFile(path.join(rootDir, "DISHKAI_DISH_LIST.md"), buildDishListDoc());
+    await fs.writeFile(path.join(rootDir, "data/internal/DISH_IMAGE_CODE_LIST.md"), buildImageCodeListDoc());
+  }
   console.log(
     JSON.stringify(
       {
@@ -653,7 +660,8 @@ async function main() {
         auditStatus: summarize(rows, "auditStatus"),
         riskLevel: summarize(rows, "riskLevel"),
         assetSummary,
-        overviewBatches: overviewLinks.length,
+        overviewBatches: batchRows(rows, 30).length,
+        ...(checkOnly ? { readOnly: true } : {}),
       },
       null,
       2,

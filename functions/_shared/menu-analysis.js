@@ -216,12 +216,13 @@ const universalAliasIndex = universalMenuItems.flatMap((item) =>
 function splitMenuText(menuText) {
   return String(menuText || "")
     .split(/\r\n?|\n/)
-    .map((line) => line.replace(/^\s*[-*•\d.)]+\s*/, "").trim())
+    .map((line) => line.trim())
     .filter(Boolean)
     .map((line, index) => ({
       orderIndex: index + 1,
       originalName: line,
-      cleanName: line,
+      // Only strip a bullet or explicit list number, never a brand or serving size.
+      cleanName: line.replace(/^(?:[-*•]|\d+[.)、])\s+/u, "").trim(),
       canonicalCandidate: "",
       matchCandidates: [],
       detectedLanguage: "unknown",

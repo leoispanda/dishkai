@@ -371,3 +371,7 @@ Codex must still ask before destructive operations, editing secrets, changing Cl
 - Leo requested persistent reuse of AI introductions. After reviewed and generic matches, the signed card route checks `dishkai:guides:v1:` in existing KV or `data/private/generated-guides/` locally. Keep all three translations and declared provenance. Do not retain raw menu rows, tickets or uploads. Generated names can coincide with menu names.
 - Validate and authenticate the guide under the normalized dish name. Recheck gallery assets and issue a fresh image ticket only when eligible. Keep AI-generated and unverified labels visible in the list and details across image states and language changes. No promotion to verified metadata. No automatic expiry. Keep optional contribution cleanup separate.
 - Run `check:menu-results` and verify a second signed card request with `cacheOnly: true`. Rotation of the existing bridge secret changes lookup keys. Rolling back to `29b0c80` disables the new guide store without deleting it or changing image reuse.
+
+## 29 December 2026 · Menu fallback and read-only audits
+
+Keep the original menu line for display. Strip explicit list markers only from the matching name so brands and portion sizes such as 7UP and 12 oz survive local fallback. Use `node scripts/audit-verified-dishes.mjs --check` for inspection. The command without flags still regenerates the reports and image overviews.

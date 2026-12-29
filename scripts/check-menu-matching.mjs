@@ -3,6 +3,15 @@ import { metadata } from "../data/internal/index.js";
 import { findGalleryImage } from "../functions/_shared/dish-gallery.js";
 import { analyzeMenuText, normalizeName } from "../functions/_shared/menu-analysis.js";
 
+const numberedLines = ["7UP", "12 oz Steak", "3.5% Milk", "1. Nasi goreng", "2) 提拉米苏", "• 7UP"];
+const numbered = await analyzeMenuText({ menuText: numberedLines.join("\n"), env: {} });
+assert.deepEqual(numbered.items.map(item => item.originalName), numberedLines);
+assert.deepEqual(numbered.items.map(item => item.cleanName), [
+  "7UP", "12 oz Steak", "3.5% Milk", "Nasi goreng", "提拉米苏", "7UP",
+]);
+assert.equal(numbered.items[3].matchedDishId, "nasi-goreng");
+assert.equal(numbered.items[4].matchedDishId, "tiramisu");
+
 const cases = [
   ["nasi goreng", "nasi-goreng"],
   ["Hainanese Chicken Rice", "hainanese-chicken-rice"],
